@@ -36,6 +36,27 @@ test('граф связен (по всем связям)', () => {
   expect(seen.size).toBe(nodes.size);
 });
 
+test('Бирмингем: слоты закреплены точно (review fix round 1)', () => {
+  const b = LOCATIONS.find((l) => l.id === 'birmingham')!;
+  expect(b.slots.map((s) => s.industries)).toEqual([
+    ['cotton', 'manufacturer'],
+    ['manufacturer'],
+    ['iron'],
+    ['manufacturer'],
+  ]);
+});
+
+test('Ковентри: слоты — множества индустрий совпадают (порядок внутри слота не важен)', () => {
+  const c = LOCATIONS.find((l) => l.id === 'coventry')!;
+  const actual = c.slots.map((s) => [...s.industries].sort());
+  const expected = [
+    ['manufacturer', 'coal'],
+    ['pottery'],
+    ['manufacturer', 'iron'],
+  ].map((s) => [...s].sort());
+  expect(actual).toEqual(expected);
+});
+
 test('слоты: id по шаблону, фермы — только brewery', () => {
   for (const loc of LOCATIONS) loc.slots.forEach((s, i) => {
     expect(s.id).toBe(`${loc.id}-${i}`);

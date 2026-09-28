@@ -6,7 +6,6 @@ import type {
   LocationDef,
   LocationId,
   MerchantDef,
-  MerchantId,
   NodeId,
   SlotDef,
   SlotId,
@@ -85,7 +84,7 @@ export const LOCATIONS: LocationDef[] = [
   loc('birmingham', 'Бирмингем', 'purple', [
     ['cotton', 'manufacturer'],
     ['manufacturer'],
-    ['iron', 'manufacturer'],
+    ['iron'],
     ['manufacturer'],
   ]),
   loc('coventry', 'Ковентри', 'purple', [['manufacturer', 'coal'], ['pottery'], ['manufacturer', 'iron']]),
