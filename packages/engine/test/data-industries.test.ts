@@ -29,6 +29,13 @@ describe('шкала дохода', () => {
   test.each([[0, -10], [10, 0], [11, 1], [12, 1], [13, 2], [30, 10], [31, 11], [33, 11], [60, 20], [61, 21], [64, 21], [96, 29], [97, 30], [99, 30]])(
     'pos %i → level %i', (p, l) => expect(incomeLevel(p)).toBe(l));
   test('maxPosForLevel', () => { expect(maxPosForLevel(0)).toBe(10); expect(maxPosForLevel(1)).toBe(12); expect(maxPosForLevel(-10)).toBe(0); });
+  // Review fix round 1: закрытая форма вместо перебора с жёстким потолком 200
+  // (который давал 200 для уровня 30 вместо настоящих 99 — трек кончается на 99).
+  test.each([[10, 30], [11, 33], [20, 60], [21, 64], [29, 96], [30, 99]])(
+    'maxPosForLevel(%i) === %i', (l, p) => expect(maxPosForLevel(l)).toBe(p));
+  test('maxPosForLevel — обратная функция к incomeLevel для всех уровней -10..30', () => {
+    for (let l = -10; l <= 30; l++) expect(incomeLevel(maxPosForLevel(l))).toBe(l);
+  });
 });
 describe('рынки', () => {
   test('цены', () => {

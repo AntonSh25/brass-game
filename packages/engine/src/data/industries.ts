@@ -111,10 +111,10 @@ export const TILES: Record<Industry, TileDef[]> = {
     { industry: 'manufacturer', level: 4, count: 1, cost: { money: 8, coal: 0, iron: 1 }, produces: 0, beerToSell: 1, vp: 3, linkVp: 1, income: 6, eras: [...BOTH_ERAS], canDevelop: true },
     { industry: 'manufacturer', level: 5, count: 2, cost: { money: 16, coal: 1, iron: 0 }, produces: 0, beerToSell: 2, vp: 8, linkVp: 2, income: 2, eras: [...BOTH_ERAS], canDevelop: true },
     { industry: 'manufacturer', level: 6, count: 1, cost: { money: 20, coal: 0, iron: 0 }, produces: 0, beerToSell: 1, vp: 7, linkVp: 1, income: 6, eras: [...BOTH_ERAS], canDevelop: true },
-    // UNVERIFIED beerToSell: жетон не показывает значок пива на лицевой
-    // стороне планшета (beer:0 по этому прочтению); контроллер вспоминает
-    // beer:1 — расхождение не разрешено (нет токена с этим значком для
-    // перепроверки, см. отчёт).
+    // beerToSell: 0 — Ruling (Review fix round 1): контроллер подтвердил
+    // держать собственное прочтение изображения (жетон не показывает значок
+    // пива на лицевой стороне планшета), несмотря на более раннюю память
+    // контроллера про beer:1.
     { industry: 'manufacturer', level: 7, count: 1, cost: { money: 16, coal: 1, iron: 1 }, produces: 0, beerToSell: 0, vp: 9, linkVp: 1, income: 4, eras: [...BOTH_ERAS], canDevelop: true },
     { industry: 'manufacturer', level: 8, count: 2, cost: { money: 20, coal: 0, iron: 1 }, produces: 0, beerToSell: 1, vp: 11, linkVp: 1, income: 1, eras: [...BOTH_ERAS], canDevelop: true },
   ],
@@ -122,21 +122,31 @@ export const TILES: Record<Industry, TileDef[]> = {
   // как и у остальных отраслей. Значки "нельзя развить" (лампочка/запрет),
   // подтверждённые на перфокарте (Жетоны-p1.png) на печатных I и III, —
   // это level:1 и level:3.
-  // £-стоимость печатных I, II, IV — UNVERIFIED (лента обрезана на обеих
-  // сторонах планшета, светлой и тёмной, перепроверено ещё раз в Fix round 3
-  // безрезультатно); использованы значения из памяти контролирующего агента:
-  // I→£17,+1 железо; II и IV→£0 (в Brass Birmingham эти два жетона керамики
-  // действительно стоят £0, их стоимость — уголь), II→+1 уголь, IV→+1 уголь.
+  // £-стоимость (Review fix round 1): ревьюер перечитал обрезанную колонку
+  // стоимости керамики заново на светлой p1/p4 и тёмной p1 — порядок сверху
+  // вниз IV=£0, III=£22, II=£0, I=£17 — этим пиксельно подтверждены money
+  // печатных I, II, IV (были по памяти контроллера, теперь UNVERIFIED снят
+  // с поля money) и ИСПРАВЛЕН печатный III: было £11 (ошибочное собственное
+  // прочтение в исходном раунде), стало £22. coal/iron/beerToSell по этим
+  // жетонам всё ещё не вычитаны из скана (лента с кубиками ресурсов и/или
+  // значок пива не были частью перечитанной колонки) — остаются UNVERIFIED.
   pottery: [
-    // UNVERIFIED cost/coal/iron (печатный "I"): лента обрезана; £17,+1 железо — по памяти контроллера.
+    // UNVERIFIED coal/iron (печатный "I"): кубики ресурсов не видны на
+    // перечитанной колонке стоимости; +1 железо — по памяти контроллера.
+    // money: £17 — пиксельно подтверждено ревьюером (Review fix round 1).
     // eras: ['canal'] по общему правилу level:1 (бирюзовый значок сам не
     // проверен — тоже на обрезанной ленте, см. отчёт).
     { industry: 'pottery', level: 1, count: 1, cost: { money: 17, coal: 0, iron: 1 }, produces: 0, beerToSell: 1, vp: 10, linkVp: 1, income: 5, eras: [...CANAL_ONLY], canDevelop: false }, // печатный "I"
-    // UNVERIFIED cost/coal/beerToSell (печатный "II"): лента обрезана; £0,+1 уголь — по памяти контроллера (низкоуровневые жетоны керамики стоят £0+уголь).
+    // UNVERIFIED coal/beerToSell (печатный "II"): +1 уголь — по памяти
+    // контроллера (низкоуровневые жетоны керамики стоят £0+уголь).
+    // money: £0 — пиксельно подтверждено ревьюером (Review fix round 1).
     { industry: 'pottery', level: 2, count: 1, cost: { money: 0, coal: 1, iron: 0 }, produces: 0, beerToSell: 1, vp: 1, linkVp: 1, income: 1, eras: [...BOTH_ERAS], canDevelop: true }, // печатный "II"
-    // UNVERIFIED coal (печатный "III"): контроллер вспоминает +2 угля. Значок эпохи не найден (проверено, нет ни бирюзового, ни тёмного).
-    { industry: 'pottery', level: 3, count: 1, cost: { money: 11, coal: 2, iron: 0 }, produces: 0, beerToSell: 2, vp: 11, linkVp: 1, income: 5, eras: [...BOTH_ERAS], canDevelop: false }, // печатный "III"
-    // UNVERIFIED cost/coal (печатный "IV"): лента обрезана; £0,+1 уголь — по памяти контроллера (см. выше про II).
+    // money: £22 — Review fix round 1: ревьюер пиксельно перечитал (было
+    // £11, ошибочное прочтение в исходном раунде). UNVERIFIED coal:
+    // контроллер вспоминает +2 угля, кубики на перечитанной колонке не видны.
+    { industry: 'pottery', level: 3, count: 1, cost: { money: 22, coal: 2, iron: 0 }, produces: 0, beerToSell: 2, vp: 11, linkVp: 1, income: 5, eras: [...BOTH_ERAS], canDevelop: false }, // печатный "III"
+    // UNVERIFIED coal (печатный "IV"): +1 уголь — по памяти контроллера (см. выше про II).
+    // money: £0 — пиксельно подтверждено ревьюером (Review fix round 1).
     { industry: 'pottery', level: 4, count: 1, cost: { money: 0, coal: 1, iron: 0 }, produces: 0, beerToSell: 1, vp: 1, linkVp: 1, income: 1, eras: [...BOTH_ERAS], canDevelop: true }, // печатный "IV"
     // eras: ['rail'] — тёмный (не бирюзовый) значок подтверждён дважды
     // (светлый и тёмный планшет) под стоимостью этого жетона; строить в

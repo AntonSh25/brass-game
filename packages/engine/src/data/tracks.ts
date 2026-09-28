@@ -10,11 +10,18 @@ export function incomeLevel(pos: number): number {
 }
 
 // Наибольшая позиция на шкале дохода, дающая данный уровень дохода.
+// Закрытая форма, обратная incomeLevel по тем же границам (0,10,20,29 —
+// уровни на границах веток incomeLevel; трек дохода заканчивается на
+// позиции 99, уровень зажимается в [-10, 30] — Review fix round 1: раньше
+// был линейный перебор с жёстко зашитым потолком 200, что давало 200 для
+// уровня 30 вместо настоящих 99).
 export function maxPosForLevel(level: number): number {
-  for (let pos = 200; pos >= 0; pos--) {
-    if (incomeLevel(pos) === level) return pos;
-  }
-  return 0;
+  const l = Math.max(-10, Math.min(30, level));
+  if (l <= 0) return l + 10;
+  if (l <= 10) return 10 + 2 * l;
+  if (l <= 20) return 30 + 3 * (l - 10);
+  if (l <= 29) return 60 + 4 * (l - 20);
+  return 99;
 }
 
 // Рынок ресурса из N ячеек, индекс 0 = самая дешёвая. Кубы на рынке занимают
