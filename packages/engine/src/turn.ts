@@ -1,0 +1,189 @@
+import type { Card, CardId, GameEvent, GameState, PlayerId } from './types';
+import { tileDef } from './data/industries';
+import { incomeLevel } from './data/tracks';
+import { endEra, isEraOver } from './era';
+
+/** Сбрасывает карты `ids` из руки `player`: джокеры — в свои стопки, остальные — в общий discard. */
+export function discardCards(state: GameState, player: PlayerId, ids: CardId[]): GameState {
+  const idSet = new Set(ids);
+  const p = state.players.find((x) => x.id === player);
+  if (!p) return state;
+
+  const removed: Card[] = [];
+  const newHand: Card[] = [];
+  for (const c of p.hand) {
+    if (idSet.has(c.id)) removed.push(c);
+    else newHand.push(c);
+  }
+  if (removed.length === 0) return state;
+
+  const newWildLocations = [...state.wildLocations];
+  const newWildIndustries = [...state.wildIndustries];
+  const newDiscard = [...state.discard];
+  for (const c of removed) {
+    if (c.kind === 'wild-location') newWildLocations.push(c);
+    else if (c.kind === 'wild-industry') newWildIndustries.push(c);
+    else newDiscard.push(c);
+  }
+
+  return {
+    ...state,
+    players: state.players.map((x) => (x.id === player ? { ...x, hand: newHand } : x)),
+    wildLocations: newWildLocations,
+    wildIndustries: newWildIndustries,
+    discard: newDiscard,
+  };
+}
+
+/** Списывает `amount` денег с игрока и учитывает их в spentThisRound (RULES: порядок хода следующего раунда). */
+export function spend(state: GameState, player: PlayerId, amount: number): GameState {
+  return {
+    ...state,
+    players: state.players.map((p) =>
+      p.id === player ? { ...p, money: p.money - amount, spentThisRound: p.spentThisRound + amount } : p,
+    ),
+  };
+}
+
+function drawUpTo8(state: GameState, player: PlayerId): GameState {
+  const p = state.players.find((x) => x.id === player);
+  if (!p || p.hand.length >= 8 || state.deck.length === 0) return state;
+  const deck = [...state.deck];
+  const hand = [...p.hand];
+  while (hand.length < 8 && deck.length > 0) {
+    hand.push(deck.shift()!);
+  }
+  return {
+    ...state,
+    deck,
+    players: state.players.map((x) => (x.id === player ? { ...x, hand } : x)),
+  };
+}
+
+/** Следующий индекс в turnOrder начиная с `fromIndex + 1`, пропуская игроков с пустой рукой; null — если такого нет (конец раунда). */
+function nextTurnIndex(state: GameState, fromIndex: number): number | null {
+  for (let i = fromIndex + 1; i < state.turnOrder.length; i++) {
+    const pid = state.turnOrder[i]!;
+    const p = state.players.find((x) => x.id === pid)!;
+    if (p.hand.length > 0) return i;
+  }
+  return null;
+}
+
+/**
+ * Завершает действие: actionsLeft--; при достижении 0 — добор текущего
+ * игрока до 8 карт (пока есть колода), переход к следующему игроку
+ * (пропуская пустые руки) с новым actionsLeft; если следующего нет — endRound.
+ */
+export function afterAction(state: GameState): { state: GameState; events: GameEvent[] } {
+  const events: GameEvent[] = [];
+  const currentIndex = state.turnIndex;
+  const player = state.turnOrder[currentIndex]!;
+  const actionsLeft = state.actionsLeft - 1;
+
+  if (actionsLeft > 0) {
+    return { state: { ...state, actionsLeft }, events };
+  }
+
+  let cur = drawUpTo8(state, player);
+  cur = { ...cur, actionsLeft };
+
+  const nextIndex = nextTurnIndex(cur, currentIndex);
+  if (nextIndex === null) {
+    return endRound(cur);
+  }
+
+  const newActionsLeft = cur.era === 'canal' && cur.round === 1 ? 1 : 2;
+  return { state: { ...cur, turnIndex: nextIndex, actionsLeft: newActionsLeft }, events };
+}
+
+/**
+ * Начисляет доход игроку по уровню на его шкале дохода. Отрицательный доход,
+ * который не покрыт деньгами, гасится продажей самых дешёвых (по cost.money)
+ * жетонов игрока на поле за floor(cost.money/2) каждый, пока долг не покрыт
+ * или жетоны не кончились; неоплаченный остаток — минус 1 ОП за £1 (ОП не
+ * ниже 0). Деньги никогда не становятся отрицательными.
+ */
+export function payIncome(state: GameState, player: PlayerId): { state: GameState; events: GameEvent[] } {
+  const p = state.players.find((x) => x.id === player);
+  if (!p) return { state, events: [] };
+
+  const amount = incomeLevel(p.incomePos);
+  const events: GameEvent[] = [{ type: 'income', player, amount }];
+
+  let money = p.money;
+  let vp = p.vp;
+  let tiles = state.tiles;
+
+  if (amount >= 0) {
+    money += amount;
+  } else {
+    let debt = -amount;
+    if (money >= debt) {
+      money -= debt;
+      debt = 0;
+    } else {
+      debt -= money;
+      money = 0;
+      while (debt > 0) {
+        const ownSlots = Object.entries(tiles).filter(([, t]) => t.owner === player);
+        if (ownSlots.length === 0) break;
+        let cheapestSlot = ownSlots[0]![0];
+        let cheapestCost = tileDef(ownSlots[0]![1].industry, ownSlots[0]![1].level).cost.money;
+        for (const [slot, t] of ownSlots) {
+          const cost = tileDef(t.industry, t.level).cost.money;
+          if (cost < cheapestCost) {
+            cheapestCost = cost;
+            cheapestSlot = slot;
+          }
+        }
+        const revenue = Math.floor(cheapestCost / 2);
+        const restTiles = { ...tiles };
+        delete restTiles[cheapestSlot];
+        tiles = restTiles;
+        debt -= revenue;
+      }
+      if (debt > 0) {
+        vp = Math.max(0, vp - debt);
+      }
+    }
+  }
+
+  const newPlayers = state.players.map((x) => (x.id === player ? { ...x, money, vp } : x));
+  return { state: { ...state, players: newPlayers, tiles }, events };
+}
+
+/**
+ * Конец раунда: если эпоха закончена — endEra; иначе доход всем игрокам по
+ * turnOrder, новый turnOrder — стабильная сортировка по возрастанию
+ * spentThisRound (равные — в прежнем относительном порядке; Array.sort в
+ * ES2019+ стабилен), round++, spentThisRound сброшен, turnIndex=0, actionsLeft=2.
+ */
+export function endRound(state: GameState): { state: GameState; events: GameEvent[] } {
+  if (isEraOver(state)) return endEra(state);
+
+  let cur = state;
+  const events: GameEvent[] = [];
+  for (const pid of cur.turnOrder) {
+    const r = payIncome(cur, pid);
+    cur = r.state;
+    events.push(...r.events);
+  }
+
+  const spentOf = new Map(cur.players.map((p) => [p.id, p.spentThisRound] as const));
+  const newTurnOrder = [...cur.turnOrder].sort((a, b) => spentOf.get(a)! - spentOf.get(b)!);
+
+  const resetPlayers = cur.players.map((p) => ({ ...p, spentThisRound: 0 }));
+
+  cur = {
+    ...cur,
+    players: resetPlayers,
+    turnOrder: newTurnOrder,
+    turnIndex: 0,
+    actionsLeft: 2,
+    round: cur.round + 1,
+  };
+  events.push({ type: 'round-end', era: cur.era, round: cur.round, turnOrder: cur.turnOrder });
+
+  return { state: cur, events };
+}
