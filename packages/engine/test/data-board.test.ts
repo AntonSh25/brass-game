@@ -9,6 +9,10 @@ test('20 городов + 2 фермы, 5 торговцев', () => {
   expect(MERCHANTS).toHaveLength(5);
 });
 
+test('ровно 40 связей (ruling контролёра 2026-09-28)', () => {
+  expect(LINKS).toHaveLength(40);
+});
+
 test('связи ссылаются на существующие узлы, без дублей, хотя бы один тип', () => {
   const ids = new Set<string>();
   for (const l of LINKS) {
