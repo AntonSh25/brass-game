@@ -18,6 +18,12 @@ describe('жетоны', () => {
   });
   test('initialMatStack', () => expect(initialMatStack('coal')).toEqual([1, 2, 2, 3, 3, 4, 4]));
   test('tileDef', () => expect(tileDef('iron', 1).industry).toBe('iron'));
+  // RULES p.10: тёмный (не бирюзовый) значок под стоимостью жетона запрещает
+  // строительство в эпоху каналов — эти два жетона доступны только в ж/д.
+  test('керамика ур.5 и пивоварня ур.4 — только эпоха ж/д', () => {
+    expect(tileDef('pottery', 5).eras).toEqual(['rail']);
+    expect(tileDef('brewery', 4).eras).toEqual(['rail']);
+  });
 });
 describe('шкала дохода', () => {
   test.each([[0, -10], [10, 0], [11, 1], [12, 1], [13, 2], [30, 10], [31, 11], [33, 11], [60, 20], [61, 21], [64, 21], [96, 29], [97, 30], [99, 30]])(
