@@ -118,9 +118,11 @@ const CANAL_ONLY = { canal: true, rail: false };
 const RAIL_ONLY = { canal: false, rail: true };
 
 // Полный список связей прочитан по путям на планшете (голубая вода = канал,
-// тёмные шпалы = ж/д; многие связи несут оба типа сразу). См. task-4-report.md
-// для покадровой сверки и списка связей с пониженной уверенностью (там же —
-// как их проверить по физическому полю).
+// тёмные шпалы = ж/д; многие связи несут оба типа сразу). Прошёл Fix round 1:
+// каждый кандидат из списка контролёра перепроверен отдельным тесным кадром
+// вдоль пути между двумя узлами (см. task-4-report.md, таблица per-candidate
+// вердиктов — там же связи с пониженной уверенностью и как их проверить по
+// физическому полю).
 export const LINKS: LinkDef[] = [
   link('warrington', 'stoke-on-trent', BOTH),
   link('leek', 'stoke-on-trent', BOTH),
@@ -131,18 +133,19 @@ export const LINKS: LinkDef[] = [
   link('stafford', 'cannock', BOTH),
   link('stafford', 'burton-on-trent', BOTH),
   link('farm-cannock', 'cannock', BOTH),
-  link('cannock', 'tamworth', RAIL_ONLY),
+  link('cannock', 'wolverhampton', BOTH),
+  link('cannock', 'burton-on-trent', RAIL_ONLY),
   link('belper', 'derby', RAIL_ONLY),
   link('derby', 'nottingham', BOTH),
   link('derby', 'burton-on-trent', BOTH),
   link('burton-on-trent', 'tamworth', CANAL_ONLY),
   link('tamworth', 'birmingham', BOTH),
+  link('tamworth', 'nuneaton', BOTH),
   link('shrewsbury', 'coalbrookdale', BOTH),
   link('coalbrookdale', 'wolverhampton', BOTH),
   link('coalbrookdale', 'kidderminster', BOTH),
   link('wolverhampton', 'walsall', BOTH),
   link('wolverhampton', 'dudley', BOTH),
-  link('walsall', 'birmingham', BOTH),
   link('dudley', 'kidderminster', BOTH),
   link('dudley', 'birmingham', BOTH),
   link('kidderminster', 'farm-kidderminster', BOTH),
@@ -150,8 +153,6 @@ export const LINKS: LinkDef[] = [
   link('worcester', 'gloucester', BOTH),
   link('birmingham', 'redditch', BOTH),
   link('birmingham', 'oxford', BOTH),
-  link('birmingham', 'nuneaton', BOTH),
-  link('nuneaton', 'coventry', BOTH),
   link('coventry', 'oxford', BOTH),
 ];
 
