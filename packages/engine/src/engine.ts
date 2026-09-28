@@ -86,8 +86,17 @@ export function apply(state: GameState, player: PlayerId, action: Action): { sta
       events = r.events;
       break;
     }
-    default:
+    case 'build':
+    case 'network':
+    case 'develop':
+    case 'sell':
+      // validate() уже вернул ok:false для этих типов, так что apply() сюда
+      // не доходит; ветка нужна только чтобы default ниже был исчерпывающим.
       throw new Error(NOT_IMPLEMENTED);
+    default: {
+      const _exhaustive: never = action;
+      throw new Error(NOT_IMPLEMENTED);
+    }
   }
 
   cur = discardCards(cur, player, cardIdsOf(action));

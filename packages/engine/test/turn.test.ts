@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { apply, validate } from '../src/engine';
-import { game, patchPlayer } from './helpers';
-import { payIncome } from '../src/turn';
-import type { GameState } from '../src/types';
+import { game, patchPlayer, withHand } from './helpers';
+import { endRound, payIncome } from '../src/turn';
+import type { Card, GameState } from '../src/types';
 
 const handCard = (s: GameState, p: string, i = 0) => s.players.find((x) => x.id === p)!.hand[i]!.id;
 
@@ -39,4 +39,21 @@ test('отрицательный доход без денег и жетонов:
   const r = payIncome(s, 'p0').state.players[0]!;
   expect(r.money).toBe(0);
   expect(r.vp).toBe(7);
+});
+
+test('endRound: новый раунд не начинается с игрока с пустой рукой (Review fix round 1)', () => {
+  const s0 = game(2);
+  const [a, b] = s0.turnOrder as [string, string];
+  // Колода пуста, но не все руки пусты (у b есть карты) — isEraOver === false,
+  // endRound должен пойти по обычному пути, а не в endEra.
+  let s = { ...s0, deck: [] as Card[] };
+  s = withHand(s, a, []); // рука a опустела (например, после хода в конце эпохи)
+  s = patchPlayer(s, a, { spentThisRound: 0 });
+  s = patchPlayer(s, b, { spentThisRound: 1 }); // a сортируется первым (по возрастанию)
+  const { state } = endRound(s);
+  expect(state.turnOrder[0]).toBe(a); // порядок хода как и ожидалось — a первый
+  expect(state.players.find((x) => x.id === a)!.hand).toHaveLength(0);
+  // но ходить должен b — единственный, у кого есть карты
+  expect(state.turnOrder[state.turnIndex]).toBe(b);
+  expect(state.players.find((x) => x.id === b)!.hand.length).toBeGreaterThan(0);
 });

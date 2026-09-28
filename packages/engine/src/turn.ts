@@ -60,14 +60,19 @@ function drawUpTo8(state: GameState, player: PlayerId): GameState {
   };
 }
 
-/** Следующий индекс в turnOrder начиная с `fromIndex + 1`, пропуская игроков с пустой рукой; null — если такого нет (конец раунда). */
-function nextTurnIndex(state: GameState, fromIndex: number): number | null {
-  for (let i = fromIndex + 1; i < state.turnOrder.length; i++) {
-    const pid = state.turnOrder[i]!;
+/** Первый индекс в `turnOrder`, начиная с `fromIndex` (включительно), чей игрок с непустой рукой; null — если такого нет. */
+function firstNonEmptyHandIndex(state: GameState, turnOrder: PlayerId[], fromIndex: number): number | null {
+  for (let i = fromIndex; i < turnOrder.length; i++) {
+    const pid = turnOrder[i]!;
     const p = state.players.find((x) => x.id === pid)!;
     if (p.hand.length > 0) return i;
   }
   return null;
+}
+
+/** Следующий индекс в turnOrder начиная с `fromIndex + 1`, пропуская игроков с пустой рукой; null — если такого нет (конец раунда). */
+function nextTurnIndex(state: GameState, fromIndex: number): number | null {
+  return firstNonEmptyHandIndex(state, state.turnOrder, fromIndex + 1);
 }
 
 /**
@@ -175,11 +180,17 @@ export function endRound(state: GameState): { state: GameState; events: GameEven
 
   const resetPlayers = cur.players.map((p) => ({ ...p, spentThisRound: 0 }));
 
+  // Начинать новый раунд с игрока, чья рука в этот момент пуста, — тупик
+  // (некому ходить, пока следующий afterAction не доберёт ему карты). Ищем
+  // первого в новом turnOrder с непустой рукой; isEraOver(state) выше уже
+  // false, значит хотя бы один такой игрок гарантированно есть.
+  const startIndex = firstNonEmptyHandIndex(cur, newTurnOrder, 0) ?? 0;
+
   cur = {
     ...cur,
     players: resetPlayers,
     turnOrder: newTurnOrder,
-    turnIndex: 0,
+    turnIndex: startIndex,
     actionsLeft: 2,
     round: cur.round + 1,
   };
