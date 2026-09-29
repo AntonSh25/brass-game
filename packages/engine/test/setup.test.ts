@@ -64,3 +64,27 @@ test('viewFor скрывает чужие руки и колоду', () => {
   expect('rng' in v).toBe(false);
   expect(v.deckCount).toBe(s.deck.length);
 });
+
+// R6 (final fix wave), RULES p.5 шаг 9 / p.7 "Напоминание": n карт, положенных
+// лицом вниз при подготовке (по 1 на игрока), — скрытая информация, не
+// зависящая от `me`. hiddenDiscardCount фиксирует их число на старте;
+// viewFor обязан вырезать ровно столько первых карт discard у ЛЮБОГО me.
+test('R6: viewFor скрывает n=players.length карт setup-сброса (face-down) ото всех, не только чужие', () => {
+  const s = createGame(['a', 'b', 'c'], 3);
+  expect(s.hiddenDiscardCount).toBe(3);
+  expect(s.discard).toHaveLength(3);
+  for (const me of ['a', 'b', 'c']) {
+    const v = viewFor(s, me);
+    expect(v.discard).toEqual([]);
+    expect('hiddenDiscardCount' in v).toBe(false);
+  }
+});
+
+test('R6: после обычного (видимого) сброса viewFor показывает только видимые карты, не face-down', () => {
+  let s = createGame(['a', 'b'], 3);
+  expect(s.hiddenDiscardCount).toBe(2);
+  const visibleCard = s.players[0]!.hand[0]!;
+  s = { ...s, discard: [...s.discard, visibleCard] };
+  const v = viewFor(s, 'a');
+  expect(v.discard).toEqual([visibleCard]);
+});

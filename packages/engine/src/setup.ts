@@ -154,5 +154,8 @@ export function createGame(playerIds: PlayerId[], seed: number): GameState {
     phase: 'playing',
     rng,
     log: [],
+    // R6: ровно discard.length карт положено face-down на этом шаге (см.
+    // цикл выше) — они и только они должны быть скрыты в viewFor.
+    hiddenDiscardCount: discard.length,
   };
 }

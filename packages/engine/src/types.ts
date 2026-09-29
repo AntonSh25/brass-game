@@ -77,6 +77,18 @@ export interface GameState {
   actionsLeft: number;
   era: Era; round: number;     // round считается с 1 в каждой эпохе
   deck: Card[]; discard: Card[];
+  // R6 (final fix wave), RULES p.5 "ПОДГОТОВКА ЛИЧНОЙ ИГРОВОЙ ОБЛАСТИ" шаг 9:
+  // при старте игры каждый игрок кладёт ещё 1 карту с колоды ЛИЦОМ ВНИЗ в
+  // личную стопку сброса (p.7 "Напоминание: нижняя карта каждой стопки
+  // сброса лежит лицевой стороной вниз") — это по-настоящему скрытая
+  // информация (никто, включая владельца стопки, не знает эту карту, пока
+  // стопки не объединят и не перемешают в конце эпохи каналов). В общей
+  // (не персональной) discard-модели движка эти карты — первые
+  // hiddenDiscardCount элементов state.discard (запись в setup.ts —
+  // первая, до любых обычных, лицевых сбросов; startRailEra обнуляет и
+  // discard, и это поле, т.к. в эпоху ж/д такая карта не кладётся заново).
+  // view.ts обязан скрывать именно эти элементы у ВСЕХ игроков.
+  hiddenDiscardCount: number;
   wildLocations: Card[]; wildIndustries: Card[];
   tiles: Record<SlotId, PlacedTile>;
   links: Record<LinkId, PlayerId>;
@@ -118,7 +130,7 @@ export type GameEvent =
 
 export type ValidationResult = { ok: true } | { ok: false; reason: string };
 
-export interface PlayerView extends Omit<GameState, 'deck' | 'players' | 'rng'> {
+export interface PlayerView extends Omit<GameState, 'deck' | 'players' | 'rng' | 'hiddenDiscardCount'> {
   me: PlayerId;
   deckCount: number;
   players: (Omit<PlayerState, 'hand'> & { hand: Card[] | null; handCount: number })[]; // чужие hand = null

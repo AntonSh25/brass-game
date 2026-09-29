@@ -140,6 +140,11 @@ function startRailEra(state: GameState): GameState {
     turnIndex: startIndex === -1 ? 0 : startIndex,
     actionsLeft: 2,
     rng,
+    // R6: в эпоху ж/д дополнительная face-down карта в сброс не кладётся
+    // (RULES p.5 шаг 9 — разовая часть подготовки ЛИЧНОЙ области в начале
+    // ВСЕЙ игры), discard пуст и заполняется заново только обычными
+    // (видимыми) сбросами.
+    hiddenDiscardCount: 0,
   };
 }
 
