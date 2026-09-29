@@ -21,6 +21,27 @@ test('торговцы: число жетонов = числу слотов уч
   expect(MERCHANT_TILES).toHaveLength(9);
 });
 
+// D2 (final fix wave): точный мультисет по Жетоны-p1/p3/p5.png — см. комментарий
+// в src/data/merchantTiles.ts. cotton×2, manufacturer×2, pottery×1, all-three×1,
+// blank×3 суммарно; по числу игроков — накопительно (minPlayers <= p).
+test('торговцы: точный состав жетонов сделок по числу игроков', () => {
+  const key = (t: { accepts: readonly string[] }) => [...t.accepts].sort().join('+') || 'blank';
+  const multiset = (tiles: { accepts: readonly string[] }[]) => {
+    const m = new Map<string, number>();
+    for (const t of tiles) m.set(key(t), (m.get(key(t)) ?? 0) + 1);
+    return Object.fromEntries([...m.entries()].sort());
+  };
+  expect(multiset(merchantTilesFor(2))).toEqual({
+    blank: 2, cotton: 1, manufacturer: 1, 'cotton+manufacturer+pottery': 1,
+  });
+  expect(multiset(merchantTilesFor(3))).toEqual({
+    blank: 3, cotton: 1, manufacturer: 1, pottery: 1, 'cotton+manufacturer+pottery': 1,
+  });
+  expect(multiset(merchantTilesFor(4))).toEqual({
+    blank: 3, cotton: 2, manufacturer: 2, pottery: 1, 'cotton+manufacturer+pottery': 1,
+  });
+});
+
 // RULES: assets/rendered/hints/Карты_подсказок-p2.png — справочная карта
 // "КОЛИЧЕСТВО КАРТ" даёт точное число карт каждой локации/индустрии на 2/3/4
 // игроков; deckFor(n) обязан включать карту при cardMinPlayers <= n.

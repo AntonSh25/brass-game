@@ -13,35 +13,40 @@ import { MERCHANTS } from './board';
 // MERCHANT_TILES — плоский пул с per-tile minPlayers, а не структура
 // "торговец → жетоны".
 //
-// ВАЖНО (см. отчёт задачи, раздел "Жетоны сделок"): rendered-ассеты не
-// содержат отдельного скана самих жетонов сделок — assets/rendered/tokens/
-// Жетоны-p1..p8.png оказались жетонами ПРЕДПРИЯТИЙ (по одному комплекту на
-// цвет игрока, те же данные, что уже использованы в industries.ts), а не
-// круглыми/квадратными жетонами торговцев с значками угля/хлопка/
-// мануфактуры/керамики. Ни в assets/rendered/board/*, ни в assets/rendered/
-// mats/*, ни в assets/rendered/rules/*.png отдельного изображения жетонов
-// сделок с их товарным составом также не нашлось (проверено постранично).
-// RULES p.4/p.7 подтверждают только МЕХАНИКУ (пул из 9 жетонов, раздача по
-// числу игроков, пивная бочка кладётся рядом с НЕПУСТЫМ жетоном), но не
-// печатают состав "какие товары/сколько пустых". Состав accepts ниже —
-// из общих печатных материалов по Brass: Birmingham (2 пустых жетона, 1
-// жетон "любой товар", остальные — жетоны с одним товаром, мануфактура
-// встречается чаще прочих) и требует сверки контролирующим агентом с
-// физическими компонентами/фотографиями сета, если появится такая
-// возможность — является наименее достоверной частью этой задачи.
+// Final fix wave (2026-09-28..29): найдены и пиксельно прочитаны на
+// assets/rendered/tokens/Жетоны-p1/p3/p5.png (нижняя часть страницы, чёрная
+// панель из 3 клеток справа от значков "ПО/£", над рядом паровозов —
+// координаты x≈820..1654, y≈1700..1990 на каждой из трёх страниц). Каждая
+// клетка — жетон сделки: либо пустой (тёмный фон, ничего), либо с 1 значком
+// товара (хлопок = кирпичное здание, мануфактура = деревянный ящик,
+// керамика = красный конус), либо со всеми тремя значками сразу
+// ("all-three"). Всего ровно 9 клеток на трёх страницах:
+//   Жетоны-p1: cotton, manufacturer, pottery (все три непустые)
+//   Жетоны-p3: blank, cotton, manufacturer
+//   Жетоны-p5: blank, all-three(cotton+manufacturer+pottery), blank
+// Итоговый мультисет: cotton×2, manufacturer×2, pottery×1, all-three×1,
+// blank×3 — совпадает с прежним предположением ревьюера один-в-один.
+// Разбиение по minPlayers 5/2/2 продиктовано слотами MERCHANTS (см. board.ts:
+// shrewsbury1+oxford2+gloucester2=5 активны с 2 игроков, +warrington2=7 с
+// 3 игроков, +nottingham2=9 с 4 игроков) — единственное разбиение мультисета
+// на группы 5/2/2, совместимое с полосой pip-значков "количество игроков" на
+// самих жетонах (на p1 жетон pottery отличается от cotton/manufacturer
+// закрашенной частью полосы — соответствует более высокому порогу, как и
+// заявлено в ревью: pottery уходит в группу 3+, а не 2+ вместе с cotton/
+// manufacturer той же страницы).
 export const MERCHANT_TILES: MerchantTileDef[] = [
   // minPlayers 2 (5 шт. — для Шрусбери×1 + Оксфорд×2 + Глостер×2)
-  { accepts: ['manufacturer'], minPlayers: 2 },
-  { accepts: ['manufacturer'], minPlayers: 2 },
   { accepts: ['cotton'], minPlayers: 2 },
-  { accepts: ['pottery'], minPlayers: 2 },
+  { accepts: ['manufacturer'], minPlayers: 2 },
+  { accepts: ['cotton', 'manufacturer', 'pottery'], minPlayers: 2 },
+  { accepts: [], minPlayers: 2 },
   { accepts: [], minPlayers: 2 },
   // minPlayers 3 (2 шт. — для Уоррингтона×2)
-  { accepts: ['manufacturer'], minPlayers: 3 },
-  { accepts: ['cotton'], minPlayers: 3 },
+  { accepts: [], minPlayers: 3 },
+  { accepts: ['pottery'], minPlayers: 3 },
   // minPlayers 4 (2 шт. — для Ноттингема×2)
-  { accepts: ['pottery'], minPlayers: 4 },
-  { accepts: ['cotton', 'manufacturer', 'pottery'], minPlayers: 4 },
+  { accepts: ['cotton'], minPlayers: 4 },
+  { accepts: ['manufacturer'], minPlayers: 4 },
 ];
 
 export function merchantTilesFor(players: 2 | 3 | 4): MerchantTileDef[] {
