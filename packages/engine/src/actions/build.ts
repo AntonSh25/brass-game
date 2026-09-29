@@ -114,20 +114,53 @@ export function validateBuild(state: GameState, player: PlayerId, action: BuildA
     return { ok: false, reason: 'этот слот не подходит для выбранной отрасли' };
   }
 
-  if (state.tiles[action.slot]) {
-    // Task 10: надстройка (перестройка своего/чужого жетона того же типа и
-    // более низкого уровня) сюда пока не встроена — оставлено единой веткой
-    // для будущего расширения.
-    return { ok: false, reason: 'слот уже занят — надстройка ещё не реализована' };
-  }
+  const existing = state.tiles[action.slot];
 
-  if (slotDef.industries.length > 1 && hasFreeSingleIconSlot(state, location, action.industry)) {
+  // RULES p.10 "Перестройка": можно построить предприятие на клетке с уже
+  // выложенным жетоном предприятия ТОГО ЖЕ ТИПА и более низкого уровня —
+  // старый жетон просто заменяется новым (стоимость строительства платится
+  // как обычно). «Замена своего жетона» — любое предприятие. «Замена чужого
+  // жетона» — только угольная шахта или литейный завод, и только когда «на
+  // всём игровом поле, включая соответствующий рынок, не должно быть
+  // кубиков того же типа, что и жетон заменяемого предприятия».
+  if (existing) {
+    if (existing.industry !== action.industry) {
+      return { ok: false, reason: 'здесь уже построено предприятие другой отрасли — перестройка невозможна' };
+    }
+    if (existing.owner !== player) {
+      if (action.industry !== 'coal' && action.industry !== 'iron') {
+        return {
+          ok: false,
+          reason: 'чужой жетон можно перестроить только для угольной шахты или литейного завода',
+        };
+      }
+      const marketLeft = action.industry === 'coal' ? state.coalMarket : state.ironMarket;
+      if (marketLeft > 0) {
+        return {
+          ok: false,
+          reason: 'на рынке ещё остались кубики этого ресурса — перестройка чужого жетона невозможна',
+        };
+      }
+      const anyOnBoard = Object.values(state.tiles).some(
+        (t) => t.industry === action.industry && t.resources > 0,
+      );
+      if (anyOnBoard) {
+        return {
+          ok: false,
+          reason: 'на поле ещё остались кубики этого ресурса — перестройка чужого жетона невозможна',
+        };
+      }
+    }
+  } else if (slotDef.industries.length > 1 && hasFreeSingleIconSlot(state, location, action.industry)) {
     return { ok: false, reason: 'сначала нужно занять клетку с одним значком этой отрасли' };
   }
 
   const level = nextTileLevel(p, action.industry);
   if (level === null) {
     return { ok: false, reason: 'у вас не осталось жетонов этой отрасли' };
+  }
+  if (existing && level <= existing.level) {
+    return { ok: false, reason: 'перестройка возможна только на жетон более высокого уровня' };
   }
   const def = tileDef(action.industry, level);
   if (!def.eras.includes(state.era)) {
@@ -136,9 +169,11 @@ export function validateBuild(state: GameState, player: PlayerId, action: BuildA
 
   if (state.era === 'canal') {
     // RULES p.10 «Строительство в эпоху каналов»: в одной локации у игрока
-    // может быть построено не более 1 предприятия.
+    // может быть построено не более 1 предприятия. При перестройке своего
+    // же жетона в этой же клетке число своих жетонов в локации не растёт —
+    // клетка, которую мы перестраиваем, исключается из подсчёта.
     const ownCount = Object.entries(state.tiles).filter(
-      ([slot, t]) => t.owner === player && locationOf(slot) === location,
+      ([slot, t]) => slot !== action.slot && t.owner === player && locationOf(slot) === location,
     ).length;
     if (ownCount >= 1) {
       return { ok: false, reason: 'в эпоху каналов в одной локации можно построить не более одного своего жетона' };
@@ -249,11 +284,13 @@ export function applyBuild(
   }
 
   const locDef = LOCATIONS.find((l) => l.id === location)!;
+  const overbuilt = state.tiles[action.slot];
+  const verb = overbuilt ? 'перестраивает' : 'строит';
   const actionEvent: GameEvent = {
     type: 'action',
     player,
     action,
-    text: `${player}: строит ${INDUSTRY_NAME[action.industry]} (уровень ${level}) в «${locDef.name}»`,
+    text: `${player}: ${verb} ${INDUSTRY_NAME[action.industry]} (уровень ${level}) в «${locDef.name}»`,
   };
 
   return { state: cur, events: [actionEvent, ...subEvents] };

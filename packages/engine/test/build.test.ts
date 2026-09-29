@@ -203,13 +203,15 @@ test('build: слот не поддерживает выбранную отра�
   expect(validate(s, p, action)).toMatchObject({ ok: false });
 });
 
-test('build: занятый слот — нельзя (надстройка — Task 10)', () => {
+test('build: занятый чужим жетоном того же уровня слот — нельзя (перестройка требует более высокого уровня)', () => {
   let s0 = game(2);
   const p = s0.turnOrder[0]!;
   s0 = withTile(s0, 'dudley-0', { owner: 'p1', industry: 'coal', level: 1, flipped: false, resources: 0 });
   const c = card('industry', ['coal']);
   const s = withHand(s0, p, [c]);
   const action = { type: 'build' as const, card: c.id, slot: 'dudley-0', industry: 'coal' as const, coal: [], iron: [] };
+  // matStack coal игрока по умолчанию начинается с уровня 1 — не строго выше
+  // уровня существующего чужого жетона (тоже 1) — перестройка запрещена.
   expect(validate(s, p, action)).toMatchObject({ ok: false });
 });
 
@@ -390,4 +392,216 @@ test('build: если однозначковый слот занят — дву�
   const s = withHand(s0, p, [c]);
   const action = { type: 'build' as const, card: c.id, slot: 'cannock-0', industry: 'coal' as const, coal: [], iron: [] };
   expect(validate(s, p, action)).toMatchObject({ ok: true });
+});
+
+// ---------- 12. перестройка (Task 10) ----------
+// RULES p.10 "Перестройка": «Вы можете построить предприятие на клетке
+// локации с уже выложенным жетоном предприятия того же типа и более низкого
+// уровня. В этом случае вы просто заменяете старый жетон новым, по-прежнему
+// выплачивая стоимость строительства.» «Замена своего жетона предприятия»:
+// любое предприятие; «остались кубики железа или угля — они возвращаются в
+// резерв». «Замена чужого жетона предприятия»: только угольная шахта или
+// литейный завод, и «на всём игровом поле, включая соответствующий рынок,
+// не должно быть кубиков того же типа, что и жетон заменяемого предприятия».
+
+test('build: перестройка своего жетона той же отрасли на более высокий уровень — можно, старый жетон уходит из игры', () => {
+  let s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  s0 = withTile(s0, 'dudley-0', { owner: p, industry: 'coal', level: 1, flipped: false, resources: 0 });
+  const before = s0.players.find((x) => x.id === p)!;
+  s0 = patchPlayer(s0, p, { matStack: { ...before.matStack, coal: [2, 2, 3, 3, 4, 4] } });
+  const c = card('industry', ['coal']);
+  const s = withHand(s0, p, [c]);
+  const action = { type: 'build' as const, card: c.id, slot: 'dudley-0', industry: 'coal' as const, coal: [], iron: [] };
+  expect(validate(s, p, action)).toMatchObject({ ok: true });
+
+  const { state } = apply(s, p, action);
+  const tile = state.tiles['dudley-0']!;
+  // старый жетон (уровень 1) полностью заменён новым — от него не осталось
+  // никаких следов (ни второго жетона, ни его уровня где-либо в state.tiles).
+  expect(tile).toMatchObject({ owner: p, industry: 'coal', level: 2 });
+  expect(Object.values(state.tiles).filter((t) => t.industry === 'coal').length).toBe(1);
+});
+
+test('build: перестройка на другую отрасль в той же клетке — нельзя', () => {
+  let s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  // cannock-0 = ['manufacturer', 'coal'] — сейчас там своя мануфактура
+  s0 = withTile(s0, 'cannock-0', { owner: p, industry: 'manufacturer', level: 1, flipped: false, resources: 0 });
+  const c = card('industry', ['coal']);
+  const s = withHand(s0, p, [c]);
+  const action = { type: 'build' as const, card: c.id, slot: 'cannock-0', industry: 'coal' as const, coal: [], iron: [] };
+  expect(validate(s, p, action)).toMatchObject({ ok: false });
+});
+
+test('build: чужая угольная шахта — нельзя, если уголь ещё остался на поле (хотя рынок пуст)', () => {
+  let s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  s0 = withTile(s0, 'dudley-0', { owner: 'p1', industry: 'coal', level: 1, flipped: false, resources: 0 });
+  s0 = withTile(s0, 'cannock-1', { owner: 'p1', industry: 'coal', level: 2, flipped: false, resources: 5 });
+  s0 = { ...s0, coalMarket: 0 };
+  const c = card('industry', ['coal']);
+  const s = withHand(s0, p, [c]);
+  const action = { type: 'build' as const, card: c.id, slot: 'dudley-0', industry: 'coal' as const, coal: [], iron: [] };
+  expect(validate(s, p, action)).toMatchObject({ ok: false });
+});
+
+test('build: чужая угольная шахта — нельзя, если на рынке угля остались кубики (хотя на поле угля нет)', () => {
+  let s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  s0 = withTile(s0, 'dudley-0', { owner: 'p1', industry: 'coal', level: 1, flipped: false, resources: 0 });
+  // coalMarket по умолчанию = INITIAL_COAL (13) — не пуст
+  const c = card('industry', ['coal']);
+  const s = withHand(s0, p, [c]);
+  const action = { type: 'build' as const, card: c.id, slot: 'dudley-0', industry: 'coal' as const, coal: [], iron: [] };
+  expect(validate(s, p, action)).toMatchObject({ ok: false });
+});
+
+test('build: чужая угольная шахта — можно, если угля нет ни на поле, ни на рынке', () => {
+  let s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  s0 = withTile(s0, 'dudley-0', { owner: 'p1', industry: 'coal', level: 1, flipped: false, resources: 0 });
+  s0 = { ...s0, coalMarket: 0 };
+  const before = s0.players.find((x) => x.id === p)!;
+  s0 = patchPlayer(s0, p, { matStack: { ...before.matStack, coal: [2, 2, 3, 3, 4, 4] } });
+  const c = card('industry', ['coal']);
+  const s = withHand(s0, p, [c]);
+  const action = { type: 'build' as const, card: c.id, slot: 'dudley-0', industry: 'coal' as const, coal: [], iron: [] };
+  expect(validate(s, p, action)).toMatchObject({ ok: true });
+
+  const { state } = apply(s, p, action);
+  const tile = state.tiles['dudley-0']!;
+  expect(tile.owner).toBe(p);
+  expect(tile.level).toBe(2);
+});
+
+test('build: чужой литейный завод — нельзя, если на рынке железа остались кубики', () => {
+  let s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  s0 = withTile(s0, 'dudley-1', { owner: 'p1', industry: 'iron', level: 1, flipped: false, resources: 0 });
+  // ironMarket по умолчанию = INITIAL_IRON (8) — не пуст
+  const c = card('industry', ['iron']);
+  const s = withHand(s0, p, [c]);
+  const action = { type: 'build' as const, card: c.id, slot: 'dudley-1', industry: 'iron' as const, coal: [], iron: [] };
+  expect(validate(s, p, action)).toMatchObject({ ok: false });
+});
+
+test('build: чужой литейный завод — можно, если железа нет ни на поле, ни на рынке', () => {
+  let s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  // эпоха ж/д — чтобы свой жетон угля в той же локации (нужен как источник
+  // угля для стройки) не упирался в лимит "1 свой жетон в локации" эпохи
+  // каналов (это отдельное правило, не связанное с проверяемой здесь
+  // перестройкой чужого литейного завода).
+  s0 = { ...s0, era: 'rail' as const };
+  s0 = withTile(s0, 'dudley-1', { owner: 'p1', industry: 'iron', level: 1, flipped: false, resources: 0 });
+  // свой уголь в той же локации — источник угля для стройки (уровень 2 требует 1 уголь), не связан с рынком железа
+  s0 = withTile(s0, 'dudley-0', { owner: p, industry: 'coal', level: 1, flipped: false, resources: 2 });
+  s0 = { ...s0, ironMarket: 0 };
+  const before = s0.players.find((x) => x.id === p)!;
+  s0 = patchPlayer(s0, p, { matStack: { ...before.matStack, iron: [2, 3, 4] } });
+  const c = card('industry', ['iron']);
+  const s = withHand(s0, p, [c]);
+  const action = {
+    type: 'build' as const,
+    card: c.id,
+    slot: 'dudley-1',
+    industry: 'iron' as const,
+    coal: [{ kind: 'tile' as const, slot: 'dudley-0' }],
+    iron: [],
+  };
+  expect(validate(s, p, action)).toMatchObject({ ok: true });
+
+  const { state } = apply(s, p, action);
+  const tile = state.tiles['dudley-1']!;
+  expect(tile.owner).toBe(p);
+  expect(tile.level).toBe(2);
+});
+
+test('build: чужие хлопок/мануфактура/керамика/пивоварня — перестройка невозможна ни при каких условиях', () => {
+  const s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  const cases: { slot: string; industry: 'cotton' | 'manufacturer' | 'pottery' | 'brewery' }[] = [
+    { slot: 'worcester-0', industry: 'cotton' },
+    { slot: 'stoke-on-trent-2', industry: 'manufacturer' },
+    { slot: 'belper-2', industry: 'pottery' },
+    { slot: 'farm-cannock-0', industry: 'brewery' },
+  ];
+  for (const { slot, industry } of cases) {
+    let s1 = withTile(s0, slot, { owner: 'p1', industry, level: 1, flipped: false, resources: 0 });
+    const c = card('industry', [industry]);
+    s1 = withHand(s1, p, [c]);
+    const action = { type: 'build' as const, card: c.id, slot, industry, coal: [], iron: [] };
+    expect(validate(s1, p, action)).toMatchObject({ ok: false });
+  }
+});
+
+test('build: перестройка своего жетона — ресурсы на снесённом жетоне уходят из игры (не на рынок, не игроку)', () => {
+  let s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  // свой жетон угля уровня 2 с 3 непроданными кубами угля, не связан с торговцем
+  s0 = withTile(s0, 'dudley-0', { owner: p, industry: 'coal', level: 2, flipped: false, resources: 3 });
+  const before = s0.players.find((x) => x.id === p)!;
+  s0 = patchPlayer(s0, p, { matStack: { ...before.matStack, coal: [3, 3, 4, 4] } });
+  const beforeMoney = before.money;
+  const beforeCoalMarket = s0.coalMarket;
+  const c = card('industry', ['coal']);
+  const s = withHand(s0, p, [c]);
+  const action = {
+    type: 'build' as const,
+    card: c.id,
+    slot: 'dudley-0',
+    industry: 'coal' as const,
+    coal: [],
+    iron: [{ kind: 'market' as const }],
+  };
+  const { state } = apply(s, p, action);
+  const tile = state.tiles['dudley-0']!;
+  // новый жетон (уровень 3, produces=4) не наследует 3 куба старого жетона —
+  // на нём ровно 4 куба своей собственной добычи, старые 3 исчезли из игры.
+  expect(tile.resources).toBe(4);
+  // рынок угля не изменился — старые кубы НЕ ушли на рынок.
+  expect(state.coalMarket).toBe(beforeCoalMarket);
+  // старые кубы не превратились в деньги игрока (кроме обычной стройки).
+  const after = state.players.find((x) => x.id === p)!;
+  expect(after.money).toBeLessThan(beforeMoney);
+});
+
+test('build: перестройка своего жетона в локации не блокируется лимитом эпохи каналов (1 жетон в локации); перестройка чужого — блокируется, если своя уже есть', () => {
+  let s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  expect(s0.era).toBe('canal');
+  // coalbrookdale-0 = ['iron','brewery'], coalbrookdale-2 = ['coal']
+  s0 = withTile(s0, 'coalbrookdale-0', { owner: p, industry: 'brewery', level: 1, flipped: false, resources: 0 });
+  s0 = withTile(s0, 'coalbrookdale-2', { owner: 'p1', industry: 'coal', level: 1, flipped: false, resources: 0 });
+  s0 = { ...s0, coalMarket: 0 };
+  const before = s0.players.find((x) => x.id === p)!;
+
+  // (a) перестройка своего пивзавода той же клетки — не второй жетон в локации, разрешено
+  const sOwn = patchPlayer(s0, p, { matStack: { ...before.matStack, brewery: [2, 2, 3, 3, 4] } });
+  const cOwn = card('industry', ['brewery']);
+  const sOwnHand = withHand(sOwn, p, [cOwn]);
+  const ownAction = {
+    type: 'build' as const,
+    card: cOwn.id,
+    slot: 'coalbrookdale-0',
+    industry: 'brewery' as const,
+    coal: [],
+    iron: [{ kind: 'market' as const }],
+  };
+  expect(validate(sOwnHand, p, ownAction)).toMatchObject({ ok: true });
+
+  // (b) перестройка чужой угольной шахты в той же локации — добавила бы второй свой жетон, запрещено в каналы
+  const sOpp = patchPlayer(s0, p, { matStack: { ...before.matStack, coal: [2, 2, 3, 3, 4, 4] } });
+  const cOpp = card('industry', ['coal']);
+  const sOppHand = withHand(sOpp, p, [cOpp]);
+  const oppAction = {
+    type: 'build' as const,
+    card: cOpp.id,
+    slot: 'coalbrookdale-2',
+    industry: 'coal' as const,
+    coal: [],
+    iron: [],
+  };
+  expect(validate(sOppHand, p, oppAction)).toMatchObject({ ok: false });
 });
