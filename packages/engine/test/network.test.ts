@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { apply, validate } from '../src/engine';
 import type { GameState, PlacedTile } from '../src/types';
-import { card, game, patchPlayer, withHand, withLink, withTile } from './helpers';
+import { card, deepFreeze, game, patchPlayer, withHand, withLink, withTile } from './helpers';
 
 const tile = (industry: PlacedTile['industry'], owner: string, resources: number, level = 1): PlacedTile => ({
   owner,
@@ -301,4 +301,14 @@ test('network(ж/д): пиво для второй связи нельзя бр�
     beer: [{ kind: 'merchant' as const, merchant: merchantId as never, index: 0 }],
   };
   expect(validate(s, p, action)).toMatchObject({ ok: false });
+});
+
+// T1 (final fix wave): чистота network — apply на замороженном state не мутирует его.
+test('network: движок не мутирует входной state (deepFreeze)', () => {
+  const s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  const c = card('location', 'birmingham');
+  const s = deepFreeze(withHand(s0, p, [c]));
+  const action = { type: 'network' as const, card: c.id, links: ['birmingham--worcester'], coal: [], beer: [] };
+  expect(() => apply(s, p, action)).not.toThrow();
 });

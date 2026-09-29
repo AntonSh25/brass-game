@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { apply, validate } from '../src/engine';
-import { game, patchPlayer, withHand, withTile } from './helpers';
-import { endRound, payIncome } from '../src/turn';
+import { deepFreeze, game, patchPlayer, withHand, withTile } from './helpers';
+import { afterAction, endRound, payIncome } from '../src/turn';
 import type { Card, GameState } from '../src/types';
 
 const handCard = (s: GameState, p: string, i = 0) => s.players.find((x) => x.id === p)!.hand[i]!.id;
@@ -74,4 +74,31 @@ test('endRound: новый раунд не начинается с игрока 
   // но ходить должен b — единственный, у кого есть карты
   expect(state.turnOrder[state.turnIndex]).toBe(b);
   expect(state.players.find((x) => x.id === b)!.hand.length).toBeGreaterThan(0);
+});
+
+// ---------- T1 (final fix wave): чистота afterAction/endRound/payIncome ----------
+
+test('afterAction: движок не мутирует входной state (deepFreeze)', () => {
+  const s0 = game(2);
+  const s = deepFreeze(s0);
+  expect(() => afterAction(s)).not.toThrow();
+});
+
+test('endRound: движок не мутирует входной state (deepFreeze)', () => {
+  const s0 = game(2);
+  const [a, b] = s0.turnOrder as [string, string];
+  let s = { ...s0, deck: [] as Card[] };
+  s = withHand(s, a, []);
+  s = patchPlayer(s, a, { spentThisRound: 0 });
+  s = patchPlayer(s, b, { spentThisRound: 1 });
+  s = deepFreeze(s);
+  expect(() => endRound(s)).not.toThrow();
+});
+
+test('payIncome: движок не мутирует входной state (deepFreeze)', () => {
+  let s = game(2);
+  s = patchPlayer(s, 'p0', { money: 0, incomePos: 7, vp: 10 });
+  s = withTile(s, 'birmingham-0', { owner: 'p0', industry: 'coal', level: 1, resources: 0, flipped: false });
+  s = deepFreeze(s);
+  expect(() => payIncome(s, 'p0')).not.toThrow();
 });

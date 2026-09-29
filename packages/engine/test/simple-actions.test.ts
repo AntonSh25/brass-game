@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { apply, validate } from '../src/engine';
 import { payIncome } from '../src/turn';
 import { incomeLevel, maxPosForLevel } from '../src/data/tracks';
-import { game, patchPlayer, withHand, withTile, card } from './helpers';
+import { deepFreeze, game, patchPlayer, withHand, withTile, card } from './helpers';
 
 // ---------- pass ----------
 
@@ -108,6 +108,34 @@ test('scout: запрет при менее чем 3 разных картах �
   const b = card('location', 'b');
   const s = withHand(s0, p, [a, b]);
   expect(validate(s, p, { type: 'scout', cards: [a.id, b.id, a.id] })).toMatchObject({ ok: false });
+});
+
+// ---------- T1 (final fix wave): чистота pass/loan/scout ----------
+
+test('pass: движок не мутирует входной state (deepFreeze)', () => {
+  const s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  const s = deepFreeze(s0);
+  const cardId = s.players.find((x) => x.id === p)!.hand[0]!.id;
+  expect(() => apply(s, p, { type: 'pass', card: cardId })).not.toThrow();
+});
+
+test('loan: движок не мутирует входной state (deepFreeze)', () => {
+  const s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  const s = deepFreeze(s0);
+  const cardId = s.players.find((x) => x.id === p)!.hand[0]!.id;
+  expect(() => apply(s, p, { type: 'loan', card: cardId })).not.toThrow();
+});
+
+test('scout: движок не мутирует входной state (deepFreeze)', () => {
+  const s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  const a = card('location', 'a');
+  const b = card('location', 'b');
+  const c = card('industry', ['cotton']);
+  const s = deepFreeze(withHand(s0, p, [a, b, c]));
+  expect(() => apply(s, p, { type: 'scout', cards: [a.id, b.id, c.id] })).not.toThrow();
 });
 
 // ---------- доход: продажа жетона при нехватке денег ----------

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { apply, validate } from '../src/engine';
 import { ironBuyCost } from '../src/data/tracks';
 import type { GameState } from '../src/types';
-import { card, game, patchPlayer, withHand, withLink, withTile } from './helpers';
+import { card, deepFreeze, game, patchPlayer, withHand, withLink, withTile } from './helpers';
 
 // ---------- 1. карта локации ----------
 
@@ -604,4 +604,21 @@ test('build: перестройка своего жетона в локации 
     iron: [],
   };
   expect(validate(sOppHand, p, oppAction)).toMatchObject({ ok: false });
+});
+
+// T1 (final fix wave): чистота build — apply на замороженном state не мутирует его.
+test('build: движок не мутирует входной state (deepFreeze)', () => {
+  const s0 = game(2);
+  const p = s0.turnOrder[0]!;
+  const c = card('location', 'birmingham');
+  const s = deepFreeze(withHand(s0, p, [c]));
+  const action = {
+    type: 'build' as const,
+    card: c.id,
+    slot: 'birmingham-0',
+    industry: 'cotton' as const,
+    coal: [],
+    iron: [],
+  };
+  expect(() => apply(s, p, action)).not.toThrow();
 });
