@@ -75,7 +75,17 @@ function freshMatStack(): Record<Industry, number[]> {
   return Object.fromEntries(INDUSTRIES.map((ind) => [ind, initialMatStack(ind)])) as Record<Industry, number[]>;
 }
 
+// R4 (final fix wave): createGame — конструктор партии, а не действие
+// validate()/apply(), поэтому недопустимый вход кидает Error (с русским
+// сообщением), а не возвращает { ok:false, reason }.
 export function createGame(playerIds: PlayerId[], seed: number): GameState {
+  if (playerIds.length < 2 || playerIds.length > 4) {
+    throw new Error(`число игроков должно быть от 2 до 4, получено ${playerIds.length}`);
+  }
+  if (new Set(playerIds).size !== playerIds.length) {
+    throw new Error('id игроков должны быть уникальными (обнаружены дубликаты)');
+  }
+
   const n = playerIds.length as 2 | 3 | 4;
   let rng: RngState = { seed };
 

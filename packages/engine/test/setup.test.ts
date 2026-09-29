@@ -40,6 +40,20 @@ test('уникальные id карт', () => {
 
 test('детерминированность', () => expect(createGame(['a', 'b'], 9)).toEqual(createGame(['a', 'b'], 9)));
 
+// R4 (final fix wave): createGame — конструктор, а не validate(); недопустимый
+// вход кидает Error с русским сообщением (не { ok:false, reason }).
+test.each([
+  ['0 игроков', []],
+  ['1 игрок', ['a']],
+  ['5 игроков', ['a', 'b', 'c', 'd', 'e']],
+] as const)('createGame кидает Error на число игроков вне 2..4: %s', (_name, ids) => {
+  expect(() => createGame([...ids], 1)).toThrow(/2.{0,3}4|игрок/i);
+});
+
+test('createGame кидает Error на дублирующиеся id игроков', () => {
+  expect(() => createGame(['a', 'b', 'a'], 1)).toThrow(/дубл|повтор/i);
+});
+
 test('viewFor скрывает чужие руки и колоду', () => {
   const s = deepFreeze(createGame(['a', 'b'], 3));
   const v = viewFor(s, 'a');
