@@ -174,14 +174,15 @@ export function payIncome(state: GameState, player: PlayerId): { state: GameStat
 }
 
 /**
- * Конец раунда: если эпоха закончена — endEra; иначе доход всем игрокам по
- * turnOrder, новый turnOrder — стабильная сортировка по возрастанию
- * spentThisRound (равные — в прежнем относительном порядке; Array.sort в
- * ES2019+ стабилен), round++, spentThisRound сброшен, turnIndex=0, actionsLeft=2.
+ * Доход всем игрокам по turnOrder, затем новый turnOrder — стабильная
+ * сортировка по возрастанию spentThisRound (равные — в прежнем относительном
+ * порядке; Array.sort в ES2019+ стабилен), spentThisRound сброшен у всех.
+ * RULES p.6 "Конец раунда" / p.7 "Конец эпохи каналов" — эта процедура общая
+ * для конца обычного раунда (endRound ниже) и для конца эпохи каналов
+ * (era.ts endEra, где раунд, последним в эпохе, проходит её же — до
+ * подсчёта ОП за связи/жетоны), поэтому вынесена в один helper.
  */
-export function endRound(state: GameState): { state: GameState; events: GameEvent[] } {
-  if (isEraOver(state)) return endEra(state);
-
+export function payIncomeAndReorderTurns(state: GameState): { state: GameState; events: GameEvent[] } {
   let cur = state;
   const events: GameEvent[] = [];
   for (const pid of cur.turnOrder) {
@@ -193,18 +194,33 @@ export function endRound(state: GameState): { state: GameState; events: GameEven
   const spentOf = new Map(cur.players.map((p) => [p.id, p.spentThisRound] as const));
   const newTurnOrder = [...cur.turnOrder].sort((a, b) => spentOf.get(a)! - spentOf.get(b)!);
 
-  const resetPlayers = cur.players.map((p) => ({ ...p, spentThisRound: 0 }));
+  cur = {
+    ...cur,
+    turnOrder: newTurnOrder,
+    players: cur.players.map((p) => ({ ...p, spentThisRound: 0 })),
+  };
+  return { state: cur, events };
+}
+
+/**
+ * Конец раунда: если эпоха закончена — endEra; иначе payIncomeAndReorderTurns,
+ * round++, turnIndex — первый в новом turnOrder с непустой рукой, actionsLeft=2.
+ */
+export function endRound(state: GameState): { state: GameState; events: GameEvent[] } {
+  if (isEraOver(state)) return endEra(state);
+
+  const reordered = payIncomeAndReorderTurns(state);
+  let cur = reordered.state;
+  const events = reordered.events;
 
   // Начинать новый раунд с игрока, чья рука в этот момент пуста, — тупик
   // (некому ходить, пока следующий afterAction не доберёт ему карты). Ищем
   // первого в новом turnOrder с непустой рукой; isEraOver(state) выше уже
   // false, значит хотя бы один такой игрок гарантированно есть.
-  const startIndex = firstNonEmptyHandIndex(cur, newTurnOrder, 0) ?? 0;
+  const startIndex = firstNonEmptyHandIndex(cur, cur.turnOrder, 0) ?? 0;
 
   cur = {
     ...cur,
-    players: resetPlayers,
-    turnOrder: newTurnOrder,
     turnIndex: startIndex,
     actionsLeft: 2,
     round: cur.round + 1,

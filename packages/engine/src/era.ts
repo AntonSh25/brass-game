@@ -5,7 +5,7 @@ import { incomeLevel } from './data/tracks';
 import { deckFor } from './data/cards';
 import { cardFromDef } from './setup';
 import { shuffle } from './rng';
-import { payIncome } from './turn';
+import { payIncomeAndReorderTurns } from './turn';
 
 // Эпоха закончена, когда колода пуста и ни у одного игрока не осталось карт
 // в руке (RULES p.7 "Каждая эпоха заканчивается после раунда, во время
@@ -159,19 +159,13 @@ export function endEra(state: GameState): { state: GameState; events: GameEvent[
   // бессмысленно (Review fix round 1): это делается только для канальной
   // эпохи, вместе с доходом.
   if (cur.era === 'canal') {
-    for (const pid of cur.turnOrder) {
-      const r = payIncome(cur, pid);
-      cur = r.state;
-      events.push(...r.events);
-    }
-
-    const spentOf = new Map(cur.players.map((p) => [p.id, p.spentThisRound] as const));
-    const newTurnOrder = [...cur.turnOrder].sort((a, b) => spentOf.get(a)! - spentOf.get(b)!);
-    cur = {
-      ...cur,
-      turnOrder: newTurnOrder,
-      players: cur.players.map((p) => ({ ...p, spentThisRound: 0 })),
-    };
+    const reordered = payIncomeAndReorderTurns(cur);
+    cur = reordered.state;
+    events.push(...reordered.events);
+    // R5 (final fix wave): turnOrder пересчитан выше (payIncomeAndReorderTurns) —
+    // как и в обычном конце раунда (turn.ts endRound), это отражается событием
+    // round-end, а не только итоговым era-end.
+    events.push({ type: 'round-end', era: cur.era, round: cur.round, turnOrder: cur.turnOrder });
   }
 
   // RULES p.7 "В конце эпох": 1) очки за связи, 2) очки за перевёрнутые жетоны.

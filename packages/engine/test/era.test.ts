@@ -141,6 +141,12 @@ test('endEra (конец эпохи каналов): очки за связи и
   // Новый порядок хода — по потраченным деньгам (b потратил меньше, ходит первым).
   expect(state.turnOrder).toEqual([b, a]);
   expect(state.turnOrder[state.turnIndex]).toBe(b);
+
+  // R5 (final fix wave): конец эпохи каналов тоже пересчитывает turnOrder
+  // (см. выше) — это должно быть отражено событием round-end, как и в
+  // обычном endRound (turn.ts), а не только itog-событием era-end.
+  const roundEndEvent = events.find((e) => e.type === 'round-end');
+  expect(roundEndEvent).toMatchObject({ type: 'round-end', era: 'canal', turnOrder: [b, a] });
 });
 
 // D3 (final fix wave): kidderminster--worcester.also=['farm-kidderminster']
