@@ -3,6 +3,7 @@ import { validatePass, applyPass } from './actions/pass';
 import { validateLoan, applyLoan } from './actions/loan';
 import { validateScout, applyScout } from './actions/scout';
 import { validateBuild, applyBuild } from './actions/build';
+import { validateNetwork, applyNetwork } from './actions/network';
 import { discardCards, afterAction } from './turn';
 
 const NOT_IMPLEMENTED = 'Действие ещё не реализовано';
@@ -47,6 +48,7 @@ export function validate(state: GameState, player: PlayerId, action: Action): Va
     case 'build':
       return validateBuild(state, player, action);
     case 'network':
+      return validateNetwork(state, player, action);
     case 'develop':
     case 'sell':
       return { ok: false, reason: NOT_IMPLEMENTED };
@@ -94,7 +96,12 @@ export function apply(state: GameState, player: PlayerId, action: Action): { sta
       events = r.events;
       break;
     }
-    case 'network':
+    case 'network': {
+      const r = applyNetwork(cur, player, action);
+      cur = r.state;
+      events = r.events;
+      break;
+    }
     case 'develop':
     case 'sell':
       // validate() уже вернул ok:false для этих типов, так что apply() сюда
