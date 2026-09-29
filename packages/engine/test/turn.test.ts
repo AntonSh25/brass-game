@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { apply, validate } from '../src/engine';
-import { game, patchPlayer, withHand } from './helpers';
+import { game, patchPlayer, withHand, withTile } from './helpers';
 import { endRound, payIncome } from '../src/turn';
 import type { Card, GameState } from '../src/types';
 
@@ -39,6 +39,24 @@ test('отрицательный доход без денег и жетонов:
   const r = payIncome(s, 'p0').state.players[0]!;
   expect(r.money).toBe(0);
   expect(r.vp).toBe(7);
+});
+
+// R1 (final fix wave), RULES p.6 "Вы забираете себе все деньги, которые,
+// возможно, остались после выплаты банку": продажа последнего жетона может
+// принести больше денег, чем нужно на погашение долга — остаток игрок
+// оставляет себе, а не теряет. Движок сам выбирает самый дешёвый жетон
+// (MVP — выбор игрока не поддержан), но событие о снятии жетона обязано
+// быть эмитировано.
+test('R1: доход −1, £0, один жетон cotton I (£12→revenue £6) — остаток £5 остаётся у игрока, жетон снят, событие эмитировано', () => {
+  let s = game(2);
+  s = patchPlayer(s, 'p0', { money: 0, incomePos: 9, vp: 10 }); // incomeLevel(9) = −1
+  s = withTile(s, 'birmingham-0', { owner: 'p0', industry: 'cotton', level: 1, flipped: false, resources: 0 });
+  const { state, events } = payIncome(s, 'p0');
+  const p = state.players.find((x) => x.id === 'p0')!;
+  expect(p.money).toBe(5); // revenue 6 − долг 1 = остаток 5, забирает себе
+  expect(p.vp).toBe(10); // ОП не тронуты — долг полностью покрыт
+  expect(state.tiles['birmingham-0']).toBeUndefined();
+  expect(events).toContainEqual({ type: 'tile-removed', slot: 'birmingham-0', reason: 'shortfall' });
 });
 
 test('endRound: новый раунд не начинается с игрока с пустой рукой (Review fix round 1)', () => {

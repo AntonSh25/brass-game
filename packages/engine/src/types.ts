@@ -110,6 +110,7 @@ export type GameEvent =
   | { type: 'action'; player: PlayerId; action: Action; text: string }
   | { type: 'resource-moved'; resource: 'coal' | 'iron' | 'beer'; from: string; to: string; count: number }
   | { type: 'tile-flipped'; slot: SlotId }
+  | { type: 'tile-removed'; slot: SlotId; reason: 'shortfall' }
   | { type: 'income'; player: PlayerId; amount: number }
   | { type: 'round-end'; era: Era; round: number; turnOrder: PlayerId[] }
   | { type: 'era-end'; era: Era; vp: Record<PlayerId, number> }

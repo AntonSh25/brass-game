@@ -106,8 +106,17 @@ export function afterAction(state: GameState): { state: GameState; events: GameE
  * Начисляет доход игроку по уровню на его шкале дохода. Отрицательный доход,
  * который не покрыт деньгами, гасится продажей самых дешёвых (по cost.money)
  * жетонов игрока на поле за floor(cost.money/2) каждый, пока долг не покрыт
- * или жетоны не кончились; неоплаченный остаток — минус 1 ОП за £1 (ОП не
- * ниже 0). Деньги никогда не становятся отрицательными.
+ * или жетоны не кончились; неоплаченный остаток (жетонов больше нет) — минус
+ * 1 ОП за £1 (ОП не ниже 0). RULES p.6 "Вы забираете себе все деньги,
+ * которые, возможно, остались после выплаты банку": если выручка от
+ * последнего проданного жетона превышает остаток долга, разница остаётся у
+ * игрока (money = revenue − debt), а не сгорает. Деньги никогда не
+ * становятся отрицательными.
+ *
+ * MVP: жетон для продажи выбирает движок (самый дешёвый по cost.money;
+ * при равенстве — первый по ключу slot), а не игрок — правила оставляют
+ * выбор жетона игроку, но для этого нужен интерактивный запрос, которого
+ * пока нет в движке.
  */
 export function payIncome(state: GameState, player: PlayerId): { state: GameState; events: GameEvent[] } {
   const p = state.players.find((x) => x.id === player);
@@ -146,7 +155,13 @@ export function payIncome(state: GameState, player: PlayerId): { state: GameStat
         const restTiles = { ...tiles };
         delete restTiles[cheapestSlot];
         tiles = restTiles;
-        debt -= revenue;
+        events.push({ type: 'tile-removed', slot: cheapestSlot, reason: 'shortfall' });
+        if (revenue >= debt) {
+          money += revenue - debt;
+          debt = 0;
+        } else {
+          debt -= revenue;
+        }
       }
       if (debt > 0) {
         vp = Math.max(0, vp - debt);
