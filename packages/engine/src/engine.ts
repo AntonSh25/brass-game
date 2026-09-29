@@ -4,6 +4,7 @@ import { validateLoan, applyLoan } from './actions/loan';
 import { validateScout, applyScout } from './actions/scout';
 import { validateBuild, applyBuild } from './actions/build';
 import { validateNetwork, applyNetwork } from './actions/network';
+import { validateDevelop, applyDevelop } from './actions/develop';
 import { discardCards, afterAction } from './turn';
 
 const NOT_IMPLEMENTED = 'Действие ещё не реализовано';
@@ -50,6 +51,7 @@ export function validate(state: GameState, player: PlayerId, action: Action): Va
     case 'network':
       return validateNetwork(state, player, action);
     case 'develop':
+      return validateDevelop(state, player, action);
     case 'sell':
       return { ok: false, reason: NOT_IMPLEMENTED };
     default: {
@@ -102,10 +104,15 @@ export function apply(state: GameState, player: PlayerId, action: Action): { sta
       events = r.events;
       break;
     }
-    case 'develop':
+    case 'develop': {
+      const r = applyDevelop(cur, player, action);
+      cur = r.state;
+      events = r.events;
+      break;
+    }
     case 'sell':
-      // validate() уже вернул ok:false для этих типов, так что apply() сюда
-      // не доходит; ветка нужна только чтобы default ниже был исчерпывающим.
+      // validate() уже вернул ok:false для sell, так что apply() сюда не
+      // доходит; ветка нужна только чтобы default ниже был исчерпывающим.
       throw new Error(NOT_IMPLEMENTED);
     default: {
       const _exhaustive: never = action;
