@@ -34,7 +34,18 @@ export interface MerchantDef {
   slots: number;               // сколько жетонов торговца/бочек
   bonus: MerchantBonus; linkVp: number;
 }
-export interface LinkDef { id: LinkId; a: NodeId; b: NodeId; canal: boolean; rail: boolean }
+export interface LinkDef {
+  id: LinkId; a: NodeId; b: NodeId; canal: boolean; rail: boolean;
+  // RULES p.9 "Фермерские пивоварни": жетон сообщения между Киддерминстером
+  // и Вустером также соединяет обе эти локации с фермерской пивоварней —
+  // отдельного жетона для фермы нет и класть его нельзя. `also` — узлы,
+  // которые считаются подключёнными этой связью (без отдельного жетона):
+  // входят в playerNetwork владельца, участвуют в общей связности
+  // (builtNeighbors/distances — уголь/пиво/торговцы) и учитываются как
+  // дополнительная "оконечность" при подсчёте linkVp этой связи в конце
+  // эпохи (см. graph.ts, era.ts scoreLinks).
+  also?: NodeId[];
+}
 export type CardDef =
   | { kind: 'location'; location: LocationId; minPlayers: 2 | 3 | 4 }
   | { kind: 'industry'; industries: Industry[]; minPlayers: 2 | 3 | 4 }; // хлопок/мануфактура — одна карта с двумя

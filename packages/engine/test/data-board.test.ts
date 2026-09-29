@@ -9,8 +9,20 @@ test('20 городов + 2 фермы, 5 торговцев', () => {
   expect(MERCHANTS).toHaveLength(5);
 });
 
-test('ровно 40 связей (ruling контролёра 2026-09-28)', () => {
-  expect(LINKS).toHaveLength(40);
+// D3 (final fix wave): было 40 — убрана отдельная связь kidderminster--
+// farm-kidderminster (RULES p.9: жетона для этой фермы нет, "выкладывать
+// его нельзя" — ферма подключается через worcester--kidderminster.also).
+test('ровно 39 связей (ruling контролёра 2026-09-28, D3 fix)', () => {
+  expect(LINKS).toHaveLength(39);
+});
+
+test('D3: у фермы Киддерминстера нет собственной связи — только also на worcester--kidderminster; у фермы Каннока есть своя отдельная связь', () => {
+  expect(LINKS.some((l) => l.a === 'farm-kidderminster' || l.b === 'farm-kidderminster')).toBe(false);
+  const wk = LINKS.find((l) => l.id === linkId('worcester', 'kidderminster'))!;
+  expect(wk.also).toEqual(['farm-kidderminster']);
+  const cf = LINKS.find((l) => l.a === 'farm-cannock' || l.b === 'farm-cannock')!;
+  expect(cf).toBeDefined();
+  expect(cf.also ?? []).toEqual([]);
 });
 
 test('связи ссылаются на существующие узлы, без дублей, хотя бы один тип', () => {
@@ -24,11 +36,17 @@ test('связи ссылаются на существующие узлы, бе
   }
 });
 
-test('граф связен (по всем связям)', () => {
+test('граф связен (по всем связям, включая also)', () => {
   const adj = new Map<string, string[]>();
   for (const l of LINKS) {
     adj.set(l.a, [...(adj.get(l.a) ?? []), l.b]);
     adj.set(l.b, [...(adj.get(l.b) ?? []), l.a]);
+    for (const extra of l.also ?? []) {
+      adj.set(l.a, [...(adj.get(l.a) ?? []), extra]);
+      adj.set(extra, [...(adj.get(extra) ?? []), l.a]);
+      adj.set(l.b, [...(adj.get(l.b) ?? []), extra]);
+      adj.set(extra, [...(adj.get(extra) ?? []), l.b]);
+    }
   }
   const seen = new Set(['birmingham']);
   const q = ['birmingham'];

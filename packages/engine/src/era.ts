@@ -51,7 +51,12 @@ function scoreLinks(state: GameState): Record<PlayerId, number> {
   for (const [id, owner] of Object.entries(state.links)) {
     const def = LINKS_BY_ID[id];
     if (!def) continue;
-    vp[owner] = (vp[owner] ?? 0) + endpointLinkVp(state, def.a) + endpointLinkVp(state, def.b);
+    let sum = endpointLinkVp(state, def.a) + endpointLinkVp(state, def.b);
+    // D3: жетон сообщения Киддерминстер—Вустер также "оканчивается" на
+    // фермерской пивоварне (RULES p.9) — её перевёрнутые жетоны тоже
+    // приносят linkVp этой связи, хотя отдельного жетона для фермы нет.
+    for (const extra of def.also ?? []) sum += endpointLinkVp(state, extra);
+    vp[owner] = (vp[owner] ?? 0) + sum;
   }
   return vp;
 }

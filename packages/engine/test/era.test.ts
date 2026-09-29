@@ -142,6 +142,22 @@ test('endEra (конец эпохи каналов): очки за связи и
   expect(state.turnOrder[state.turnIndex]).toBe(b);
 });
 
+// D3 (final fix wave): kidderminster--worcester.also=['farm-kidderminster']
+// (RULES p.9) должен приносить linkVp фермы владельцу этой связи, хотя
+// отдельного жетона для фермы нет.
+test('endEra: linkVp связи kidderminster--worcester учитывает also-ферму farm-kidderminster', () => {
+  let s = game(2);
+  const [a] = s.turnOrder as [string, string];
+  s = withTile(s, 'farm-kidderminster-0', tile('brewery', a, 1, true));
+  s = withLink(s, 'kidderminster--worcester', a);
+  s = { ...s, deck: [], players: s.players.map((p) => ({ ...p, hand: [] })) };
+
+  const { events } = endEra(s);
+  const eraEnd = events.find((e) => e.type === 'era-end') as Extract<(typeof events)[number], { type: 'era-end' }>;
+  // linkVp = endpointLinkVp(worcester)=0 + endpointLinkVp(kidderminster)=0 + также ферма.
+  expect(eraEnd.vp[a]).toBe(tileDef('brewery', 1).linkVp + tileDef('brewery', 1).vp);
+});
+
 // ---------- endEra: конец эпохи ж/д = конец игры ----------
 
 test('endEra (конец эпохи ж/д): конец игры — phase=finished, game-end с ranking по score()', () => {

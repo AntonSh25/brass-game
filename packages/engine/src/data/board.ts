@@ -108,8 +108,8 @@ export function linkId(a: NodeId, b: NodeId): LinkId {
   return a < b ? `${a}--${b}` : `${b}--${a}`;
 }
 
-function link(a: NodeId, b: NodeId, opts: { canal?: boolean; rail?: boolean }): LinkDef {
-  return { id: linkId(a, b), a, b, canal: opts.canal ?? false, rail: opts.rail ?? false };
+function link(a: NodeId, b: NodeId, opts: { canal?: boolean; rail?: boolean; also?: NodeId[] }): LinkDef {
+  return { id: linkId(a, b), a, b, canal: opts.canal ?? false, rail: opts.rail ?? false, also: opts.also };
 }
 
 const BOTH = { canal: true, rail: true };
@@ -119,6 +119,13 @@ const RAIL_ONLY = { canal: false, rail: true };
 // Links per controller ruling 2026-09-28; modes of farm links,
 // coalbrookdale–wolverhampton, coalbrookdale–shrewsbury, wolverhampton–walsall,
 // worcester–gloucester to be confirmed against the physical board.
+//
+// D3 (final fix wave), RULES p.9 "Фермерские пивоварни": "Для соединения
+// Каннока и расположенной слева фермерской пивоварни необходим жетон
+// сообщения" — Cannock's farm DOES get its own regular, separately-buildable
+// link (unlike Kidderminster's farm below — text explicitly contrasts the
+// two: Kidderminster/Worcester's link "также соединяет" the farm with НЕТ
+// отдельного жетона, whereas Cannock's farm needs one). No change here.
 export const LINKS: LinkDef[] = [
   link('warrington', 'stoke-on-trent', BOTH),
   link('stoke-on-trent', 'leek', BOTH),
@@ -152,8 +159,12 @@ export const LINKS: LinkDef[] = [
   link('redditch', 'oxford', RAIL_ONLY),
   link('redditch', 'gloucester', RAIL_ONLY),
   link('worcester', 'gloucester', BOTH),
-  link('worcester', 'kidderminster', BOTH),
-  link('kidderminster', 'farm-kidderminster', RAIL_ONLY),
+  // RULES p.9 "Фермерские пивоварни": жетон сообщения между Киддерминстером
+  // и Вустером также соединяет обе эти локации с фермерской пивоварней —
+  // отдельного жетона для этой фермы нет и класть его нельзя (в отличие от
+  // Каннока, у которого есть собственная отдельная связь с его фермой, см.
+  // ниже). Смоделировано через `also`, а не отдельный LinkDef.
+  link('worcester', 'kidderminster', { ...BOTH, also: ['farm-kidderminster'] }),
   link('kidderminster', 'dudley', BOTH),
   link('kidderminster', 'coalbrookdale', BOTH),
   link('coalbrookdale', 'wolverhampton', BOTH),

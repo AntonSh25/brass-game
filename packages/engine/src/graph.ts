@@ -17,6 +17,7 @@ export function playerNetwork(state: GameState, player: PlayerId): Set<NodeId> {
     if (!def) continue;
     net.add(def.a);
     net.add(def.b);
+    for (const extra of def.also ?? []) net.add(extra);
   }
   return net;
 }
@@ -38,6 +39,12 @@ function builtNeighbors(state: GameState): Map<NodeId, NodeId[]> {
     if (!def) continue;
     push(def.a, def.b);
     push(def.b, def.a);
+    for (const extra of def.also ?? []) {
+      push(def.a, extra);
+      push(extra, def.a);
+      push(def.b, extra);
+      push(extra, def.b);
+    }
   }
   return adj;
 }

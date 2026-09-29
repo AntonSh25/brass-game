@@ -67,6 +67,18 @@ test('железо с рынка при пустом поле — без свя�
   expect(validateIron(game(2), [{ kind: 'market' }], 1).ok).toBe(true);
 });
 
+// D3 (final fix wave): kidderminster--worcester.also = ['farm-kidderminster']
+// (RULES p.9) — построенная связь подключает ферму без отдельного жетона.
+test('D3: связь kidderminster--worcester также подключает farm-kidderminster (also)', () => {
+  let s = game(2);
+  s = withLink(s, 'kidderminster--worcester', 'p0');
+  expect([...playerNetwork(s, 'p0')].sort()).toEqual(['farm-kidderminster', 'kidderminster', 'worcester']);
+  expect(isInNetwork(s, 'p0', 'farm-kidderminster')).toBe(true);
+  expect(connected(s, 'birmingham', 'farm-kidderminster')).toBe(false);
+  expect(connected(s, 'worcester', 'farm-kidderminster')).toBe(true);
+  expect(connected(s, 'kidderminster', 'farm-kidderminster')).toBe(true);
+});
+
 test('опустевшая шахта переворачивается и даёт доход', () => {
   let s = game(2);
   s = withTile(s, 'walsall-0', coalTile('p0', 1));
