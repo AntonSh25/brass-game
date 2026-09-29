@@ -2,7 +2,36 @@ import type { Industry, TileDef } from '../types';
 
 // Данные жетонов отраслей. Источники (см. task-3-report.md, "Fix round 1"
 // и "Fix round 2" — там же полная сверка по каждой строке и объяснение
-// расхождений):
+// расхождений; итоговая полная построчная сверка — "Final fix wave" ниже
+// и test/data-industries.test.ts, которые пиннуют каждое поле каждого жетона
+// против Жетоны-p1.png (фронт: уровень + значок "нельзя развить" на керамике
+// I/III + число кубов добычи угля/железа) и Жетоны-p2.png (оборот: ОП,
+// доход, число связей ↔ через одинарный/двойной значок в шестиугольнике) и
+// планшета light/dark p1/p2 (£-стоимость + кубы угля/железа перед жетоном).
+//
+// Final fix wave (2026-09-28..29), пересверено пиксельно по каждому полю:
+//  - iron III produces 5, iron IV produces 6 (было 4/4) — подтверждено и на
+//    Жетоны-p1.png (2+3 и 3+3 кубов на самом жетоне), и по разнице cost на
+//    планшете (III/IV money 9/12, coal 1/1, что уже совпадало).
+//  - manufacturer VIII cost iron 2 (было 1) — планшет light p2 показывает ДВА
+//    оранжевых кубика под кружком £20 у VIII (у VII там же один чёрный +
+//    один оранжевый — coal1+iron1, уже верно).
+//  - manufacturer III и VII linkVp: ревьюер запросил 0 (было 1), сославшись
+//    на "нет значка связи на обороте". Это НЕ подтвердилось — Жетоны-p2.png,
+//    ряд с III (нижний правый на VI/V/V/IV/III/II/II) и ряд с VIII/VIII/VII
+//    оба чётко показывают ОДИНАРНЫЙ шестиугольник-связь у III и у VII, как и
+//    было закодировано. linkVp остаётся 1 у обоих — картинка важнее ревью.
+//  - coal level2 iron cost подтверждён = 0 (не обрезан на light p1: полная
+//    ленточка "7" видна без кубов вообще) — снят UNVERIFIED.
+//  - cotton (все 4 уровня, £-стоимость и кубы) — полностью пересверено на
+//    light-mat p1 (столбец cotton IV/III/II/I) и совпадает 1:1 с уже
+//    закодированным; никаких изменений.
+//  - pottery I/II/III/IV coal/iron остаются UNVERIFIED: лента стоимости этих
+//    четырёх жетонов обрезана ОДИНАКОВО на light p1/p2 И на dark p1/p2 (те же
+//    координаты разреза на обоих сканах планшета) — подтверждено, что кубы
+//    физически не входят ни в один из имеющихся рендеров, а не только в один
+//    скан. money (17/0/22/0) и pottery V целиком (24, coal2, iron0) — уже
+//    пиксельно подтверждены и совпадают.
 //  - assets/rendered/tokens/Жетоны-p1..p8.png — фактические физические жетоны
 //    (перфокарта, по одному комплекту на цвет игрока). Лицевая сторона
 //    (p1,p3,p5,p7) даёт уровень (римская цифра), значок "нельзя развить"
@@ -76,9 +105,8 @@ export const TILES: Record<Industry, TileDef[]> = {
   // прочитано неверно из-за недостаточного зума; контроллер был прав).
   coal: [
     { industry: 'coal', level: 1, count: 1, cost: { money: 5, coal: 0, iron: 0 }, produces: 2, beerToSell: 0, vp: 1, linkVp: 2, income: 4, eras: [...CANAL_ONLY], canDevelop: true },
-    // UNVERIFIED: стоимость в железе для уровня 2 — лента жетона обрезана и на
-    // светлой, и на тёмной стороне планшета (жетон II начинается ровно на
-    // границе страницы p1/p2). iron:0 — по памяти контролирующего агента.
+    // Final fix wave: подтверждено пиксельно на light-mat p1 (Жетоны/mats,
+    // полная неразрезанная лента "£7" без единого кубика) — iron:0 верно.
     { industry: 'coal', level: 2, count: 2, cost: { money: 7, coal: 0, iron: 0 }, produces: 3, beerToSell: 0, vp: 2, linkVp: 1, income: 7, eras: [...BOTH_ERAS], canDevelop: true },
     { industry: 'coal', level: 3, count: 2, cost: { money: 8, coal: 0, iron: 1 }, produces: 4, beerToSell: 0, vp: 3, linkVp: 1, income: 6, eras: [...BOTH_ERAS], canDevelop: true },
     { industry: 'coal', level: 4, count: 2, cost: { money: 10, coal: 0, iron: 1 }, produces: 5, beerToSell: 0, vp: 4, linkVp: 1, income: 5, eras: [...BOTH_ERAS], canDevelop: true },
@@ -86,8 +114,8 @@ export const TILES: Record<Industry, TileDef[]> = {
   iron: [
     { industry: 'iron', level: 1, count: 1, cost: { money: 5, coal: 1, iron: 0 }, produces: 4, beerToSell: 0, vp: 3, linkVp: 1, income: 3, eras: [...CANAL_ONLY], canDevelop: true },
     { industry: 'iron', level: 2, count: 1, cost: { money: 7, coal: 1, iron: 0 }, produces: 4, beerToSell: 0, vp: 5, linkVp: 1, income: 3, eras: [...BOTH_ERAS], canDevelop: true },
-    { industry: 'iron', level: 3, count: 1, cost: { money: 9, coal: 1, iron: 0 }, produces: 4, beerToSell: 0, vp: 7, linkVp: 1, income: 2, eras: [...BOTH_ERAS], canDevelop: true },
-    { industry: 'iron', level: 4, count: 1, cost: { money: 12, coal: 1, iron: 0 }, produces: 4, beerToSell: 0, vp: 9, linkVp: 1, income: 1, eras: [...BOTH_ERAS], canDevelop: true },
+    { industry: 'iron', level: 3, count: 1, cost: { money: 9, coal: 1, iron: 0 }, produces: 5, beerToSell: 0, vp: 7, linkVp: 1, income: 2, eras: [...BOTH_ERAS], canDevelop: true },
+    { industry: 'iron', level: 4, count: 1, cost: { money: 12, coal: 1, iron: 0 }, produces: 6, beerToSell: 0, vp: 9, linkVp: 1, income: 1, eras: [...BOTH_ERAS], canDevelop: true },
   ],
   // linkVp у ВСЕХ уровней пивоварни = 2 (двойной значок ↔↔ на обороте жетона
   // подтверждён на всех 4 уровнях, включая I).
@@ -116,7 +144,7 @@ export const TILES: Record<Industry, TileDef[]> = {
     // пива на лицевой стороне планшета), несмотря на более раннюю память
     // контроллера про beer:1.
     { industry: 'manufacturer', level: 7, count: 1, cost: { money: 16, coal: 1, iron: 1 }, produces: 0, beerToSell: 0, vp: 9, linkVp: 1, income: 4, eras: [...BOTH_ERAS], canDevelop: true },
-    { industry: 'manufacturer', level: 8, count: 2, cost: { money: 20, coal: 0, iron: 1 }, produces: 0, beerToSell: 1, vp: 11, linkVp: 1, income: 1, eras: [...BOTH_ERAS], canDevelop: true },
+    { industry: 'manufacturer', level: 8, count: 2, cost: { money: 20, coal: 0, iron: 2 }, produces: 0, beerToSell: 1, vp: 11, linkVp: 1, income: 1, eras: [...BOTH_ERAS], canDevelop: true },
   ],
   // Ruling (Fix round 2): игровой level = печатная римская цифра на жетоне,
   // как и у остальных отраслей. Значки "нельзя развить" (лампочка/запрет),
@@ -137,10 +165,13 @@ export const TILES: Record<Industry, TileDef[]> = {
     // eras: ['canal'] по общему правилу level:1 (бирюзовый значок сам не
     // проверен — тоже на обрезанной ленте, см. отчёт).
     { industry: 'pottery', level: 1, count: 1, cost: { money: 17, coal: 0, iron: 1 }, produces: 0, beerToSell: 1, vp: 10, linkVp: 1, income: 5, eras: [...CANAL_ONLY], canDevelop: false }, // печатный "I"
-    // UNVERIFIED coal/beerToSell (печатный "II"): +1 уголь — по памяти
+    // UNVERIFIED coal (печатный "II"): +1 уголь — по памяти
     // контроллера (низкоуровневые жетоны керамики стоят £0+уголь).
     // money: £0 — пиксельно подтверждено ревьюером (Review fix round 1).
-    { industry: 'pottery', level: 2, count: 1, cost: { money: 0, coal: 1, iron: 0 }, produces: 0, beerToSell: 1, vp: 1, linkVp: 1, income: 1, eras: [...BOTH_ERAS], canDevelop: true }, // печатный "II"
+    // Final fix wave: beerToSell ИСПРАВЛЕН 1→0 — на Жетоны-p1.png (печатный
+    // "II") нет вообще никакого значка пива в правом нижнем углу (в отличие
+    // от I/III/IV/V, где значок присутствует), подтверждено пиксельным зумом.
+    { industry: 'pottery', level: 2, count: 1, cost: { money: 0, coal: 1, iron: 0 }, produces: 0, beerToSell: 0, vp: 1, linkVp: 1, income: 1, eras: [...BOTH_ERAS], canDevelop: true }, // печатный "II"
     // money: £22 — Review fix round 1: ревьюер пиксельно перечитал (было
     // £11, ошибочное прочтение в исходном раунде). UNVERIFIED coal:
     // контроллер вспоминает +2 угля, кубики на перечитанной колонке не видны.
