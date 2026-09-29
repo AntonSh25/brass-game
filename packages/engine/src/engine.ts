@@ -2,6 +2,7 @@ import type { Action, CardId, GameEvent, GameState, PlayerId, ValidationResult }
 import { validatePass, applyPass } from './actions/pass';
 import { validateLoan, applyLoan } from './actions/loan';
 import { validateScout, applyScout } from './actions/scout';
+import { validateBuild, applyBuild } from './actions/build';
 import { discardCards, afterAction } from './turn';
 
 const NOT_IMPLEMENTED = 'Действие ещё не реализовано';
@@ -44,6 +45,7 @@ export function validate(state: GameState, player: PlayerId, action: Action): Va
     case 'scout':
       return validateScout(state, player, action);
     case 'build':
+      return validateBuild(state, player, action);
     case 'network':
     case 'develop':
     case 'sell':
@@ -86,7 +88,12 @@ export function apply(state: GameState, player: PlayerId, action: Action): { sta
       events = r.events;
       break;
     }
-    case 'build':
+    case 'build': {
+      const r = applyBuild(cur, player, action);
+      cur = r.state;
+      events = r.events;
+      break;
+    }
     case 'network':
     case 'develop':
     case 'sell':
