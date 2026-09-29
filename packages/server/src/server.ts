@@ -22,6 +22,10 @@ function sendError(ws: WebSocket, reason: string): void {
 
 const VALID_COLORS: readonly PlayerColor[] = ['red', 'blue', 'green', 'yellow'];
 
+function isPointerTuple(x: unknown): x is [number, number, number] {
+  return Array.isArray(x) && x.length === 3 && x.every((n) => typeof n === 'number' && Number.isFinite(n));
+}
+
 function isValidClientMsg(x: unknown): x is ClientMsg {
   if (typeof x !== 'object' || x === null) return false;
   const m = x as Record<string, unknown>;
@@ -40,7 +44,7 @@ function isValidClientMsg(x: unknown): x is ClientMsg {
       return typeof m.action === 'object' && m.action !== null;
     case 'presence':
       return (
-        (m.pointer === null || Array.isArray(m.pointer)) &&
+        (m.pointer === null || isPointerTuple(m.pointer)) &&
         (m.hover === null || typeof m.hover === 'string')
       );
     default:
@@ -51,6 +55,68 @@ function isValidClientMsg(x: unknown): x is ClientMsg {
 /** Все подключения, сидящие в данной комнате (используется для широковещательных сообщений). */
 function connectionsInRoom(conns: Map<WebSocket, ConnState>, room: Room): [WebSocket, ConnState][] {
   return [...conns.entries()].filter(([, c]) => c.room === room);
+}
+
+/**
+ * Привязка места (seatId) к сокету, который им сейчас управляет — на комнату.
+ * Нужна для переподключения из другой вкладки/устройства: последний сокет,
+ * который сел/возобновил место, побеждает (last-connection-wins).
+ */
+type SeatSockets = Map<Room, Map<string, WebSocket>>;
+
+function seatMapFor(seatSockets: SeatSockets, room: Room): Map<string, WebSocket> {
+  let m = seatSockets.get(room);
+  if (!m) {
+    m = new Map();
+    seatSockets.set(room, m);
+  }
+  return m;
+}
+
+/**
+ * Если этот сокет сейчас управляет каким-то местом — освобождает его перед
+ * тем, как сокет сядет/переподключится на другое место (в этой же или
+ * другой комнате). Если местом уже завладел другой сокет (сокет был вытеснен
+ * ранее), просто сбрасывает локальную привязку без повторного оповещения.
+ */
+function releaseCurrentSeat(conns: Map<WebSocket, ConnState>, seatSockets: SeatSockets, ws: WebSocket, state: ConnState): void {
+  const { room, playerId } = state;
+  if (!room || !playerId) return;
+  const seatMap = seatMapFor(seatSockets, room);
+  state.room = null;
+  state.playerId = null;
+  if (seatMap.get(playerId) === ws) {
+    seatMap.delete(playerId);
+    room.setConnected(playerId, false);
+    broadcastLobbyOrView(conns, room);
+  }
+}
+
+/**
+ * Привязывает сокет к месту seatId в комнате. Если место уже занято другим
+ * живым сокетом — тот сокет вытесняется (получает error и теряет привязку),
+ * а место остаётся connected:true, т.к. новый сокет тут же его перенимает.
+ */
+function bindSeat(
+  conns: Map<WebSocket, ConnState>,
+  seatSockets: SeatSockets,
+  ws: WebSocket,
+  state: ConnState,
+  room: Room,
+  seatId: string,
+): void {
+  const seatMap = seatMapFor(seatSockets, room);
+  const existingWs = seatMap.get(seatId);
+  if (existingWs && existingWs !== ws && conns.has(existingWs)) {
+    sendError(existingWs, 'Игра открыта в другой вкладке');
+    const existingState = conns.get(existingWs)!;
+    existingState.room = null;
+    existingState.playerId = null;
+  }
+  seatMap.set(seatId, ws);
+  state.room = room;
+  state.playerId = seatId;
+  room.setConnected(seatId, true);
 }
 
 function broadcastLobbyOrView(conns: Map<WebSocket, ConnState>, room: Room): void {
@@ -72,6 +138,7 @@ export function startServer(port: number): { close(): Promise<void>; port: numbe
   const registry = new RoomRegistry();
   const wss = new WebSocketServer({ port, path: '/ws' });
   const conns = new Map<WebSocket, ConnState>();
+  const seatSockets: SeatSockets = new Map();
 
   const heartbeat = setInterval(() => {
     for (const ws of conns.keys()) {
@@ -108,10 +175,10 @@ export function startServer(port: number): { close(): Promise<void>; port: numbe
       try {
         switch (msg.t) {
           case 'create': {
+            releaseCurrentSeat(conns, seatSockets, ws, state);
             const room = registry.create();
             const { id, token } = room.addPlayer(msg.name);
-            state.room = room;
-            state.playerId = id;
+            bindSeat(conns, seatSockets, ws, state, room, id);
             send(ws, { t: 'joined', room: room.code, token, me: id });
             broadcastLobbyOrView(conns, room);
             break;
@@ -133,8 +200,8 @@ export function startServer(port: number): { close(): Promise<void>; port: numbe
               sendError(ws, err instanceof Error ? err.message : String(err));
               return;
             }
-            state.room = room;
-            state.playerId = seat.id;
+            releaseCurrentSeat(conns, seatSockets, ws, state);
+            bindSeat(conns, seatSockets, ws, state, room, seat.id);
             send(ws, { t: 'joined', room: room.code, token: seat.token, me: seat.id });
             broadcastLobbyOrView(conns, room);
             break;
@@ -150,9 +217,8 @@ export function startServer(port: number): { close(): Promise<void>; port: numbe
               sendError(ws, 'неверный токен');
               return;
             }
-            state.room = room;
-            state.playerId = id;
-            room.setConnected(id, true);
+            releaseCurrentSeat(conns, seatSockets, ws, state);
+            bindSeat(conns, seatSockets, ws, state, room, id);
             send(ws, { t: 'joined', room: room.code, token: msg.token, me: id });
             broadcastLobbyOrView(conns, room);
             break;
@@ -217,11 +283,24 @@ export function startServer(port: number): { close(): Promise<void>; port: numbe
     });
 
     ws.on('close', () => {
-      const state = conns.get(ws);
-      conns.delete(ws);
-      if (state?.room && state.playerId) {
-        state.room.setConnected(state.playerId, false);
-        broadcastLobbyOrView(conns, state.room);
+      try {
+        const state = conns.get(ws);
+        conns.delete(ws);
+        if (state?.room && state.playerId) {
+          const room = state.room;
+          const seatMap = seatSockets.get(room);
+          // Отмечаем место отключённым, только если этот сокет всё ещё им
+          // управляет — если место уже перехвачено другим сокетом (resume
+          // из другой вкладки), закрытие старого сокета не должно гасить
+          // connected для места.
+          if (seatMap?.get(state.playerId) === ws) {
+            seatMap.delete(state.playerId);
+            room.setConnected(state.playerId, false);
+            broadcastLobbyOrView(conns, room);
+          }
+        }
+      } catch (err) {
+        console.error('ошибка в обработчике close:', err);
       }
     });
 

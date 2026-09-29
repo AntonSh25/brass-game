@@ -57,15 +57,42 @@ class TestClient {
   }
 
   async nextOfType<T extends ServerMsg['t']>(t: T): Promise<Extract<ServerMsg, { t: T }>> {
+    return (await this.nextOfTypeWithRaw(t)).msg;
+  }
+
+  async nextOfTypeWithRaw<T extends ServerMsg['t']>(t: T): Promise<{ raw: string; msg: Extract<ServerMsg, { t: T }> }> {
     for (;;) {
-      const { msg } = await this.next();
-      if (msg.t === t) return msg as Extract<ServerMsg, { t: T }>;
+      const entry = await this.next();
+      if (entry.msg.t === t) return entry as { raw: string; msg: Extract<ServerMsg, { t: T }> };
     }
   }
 
   close(): void {
     this.ws.close();
   }
+}
+
+/** Создаёт комнату из 2 игроков (A — хост) и сразу шлёт `start`; view после старта клиенты забирают сами. */
+async function createAndStartRoom(): Promise<{
+  a: TestClient;
+  b: TestClient;
+  aJoined: Extract<ServerMsg, { t: 'joined' }>;
+  bJoined: Extract<ServerMsg, { t: 'joined' }>;
+}> {
+  const a = await TestClient.connect(url);
+  const b = await TestClient.connect(url);
+
+  a.send({ t: 'create', name: 'Хост' });
+  const aJoined = await a.nextOfType('joined');
+  await a.nextOfType('lobby');
+
+  b.send({ t: 'join', room: aJoined.room, name: 'Гость' });
+  const bJoined = await b.nextOfType('joined');
+  await a.nextOfType('lobby');
+  await b.nextOfType('lobby');
+
+  a.send({ t: 'start' });
+  return { a, b, aJoined, bJoined };
 }
 
 test('create → join → start → оба получают view; ход не по очереди → error; легальный pass → events + view; скрытая информация; resume; presence', async () => {
@@ -143,4 +170,89 @@ test('create → join → start → оба получают view; ход не п
   const a2Presence = await a2.nextOfType('presence');
   expect(a2Presence.from).toBe(bJoined.me);
   // a2 не должен снова получить своё собственное presence-сообщение как следующее
+});
+
+test('action до старта игры → error', async () => {
+  const a = await TestClient.connect(url);
+  a.send({ t: 'create', name: 'Соло' });
+  await a.nextOfType('joined');
+  await a.nextOfType('lobby');
+
+  a.send({ t: 'action', action: { type: 'pass', card: 'c0' } });
+  const err = await a.nextOfType('error');
+  expect(err.reason).toBeTruthy();
+});
+
+test('повторный start → error', async () => {
+  const { a, b } = await createAndStartRoom();
+  await a.nextOfType('view');
+  await b.nextOfType('view');
+
+  a.send({ t: 'start' });
+  const err = await a.nextOfType('error');
+  expect(err.reason).toBeTruthy();
+});
+
+test('сообщение от сокета вне комнаты (start без сидения) → error', async () => {
+  const c = await TestClient.connect(url);
+  c.send({ t: 'start' });
+  const err = await c.nextOfType('error');
+  expect(err.reason).toBe('вы не в комнате');
+});
+
+test('после хода в events, полученных другим игроком, нет карт из текущей руки ходившего', async () => {
+  const { a, b, aJoined, bJoined } = await createAndStartRoom();
+  const aView1 = await a.nextOfType('view');
+  const bView1 = await b.nextOfType('view');
+
+  const currentId = aView1.view.turnOrder[aView1.view.turnIndex]!;
+  const mover = currentId === aJoined.me ? { client: a, view: aView1.view, id: aJoined.me } : { client: b, view: bView1.view, id: bJoined.me };
+  const watcher = currentId === aJoined.me ? b : a;
+
+  const handBefore = mover.view.players.find((p) => p.id === mover.id)!.hand!;
+  mover.client.send({ t: 'action', action: { type: 'pass', card: handBefore[0]!.id } });
+
+  const watcherEvents = await watcher.nextOfTypeWithRaw('events');
+  const moverViewAfter = await mover.client.nextOfType('view');
+  const handAfter = moverViewAfter.view.players.find((p) => p.id === mover.id)!.hand!;
+
+  for (const card of handAfter) {
+    expect(watcherEvents.raw.includes(`"${card.id}"`)).toBe(false);
+  }
+});
+
+test('identity rebinding: resume одним токеном с двух сокетов — старый вытесняется, новый работает, место остаётся connected:true', async () => {
+  const { a, b, aJoined } = await createAndStartRoom();
+  await a.nextOfType('view');
+  await b.nextOfType('view');
+
+  // "Вторая вкладка" A: resume тем же токеном, не закрывая первый сокет.
+  const a2 = await TestClient.connect(url);
+  a2.send({ t: 'resume', room: aJoined.room, token: aJoined.token });
+
+  // старый сокет A получает ошибку и теряет управление местом
+  const kicked = await a.nextOfType('error');
+  expect(kicked.reason).toBe('Игра открыта в другой вкладке');
+
+  // новый сокет получает joined + view с тем же me
+  const a2Joined = await a2.nextOfType('joined');
+  expect(a2Joined.me).toBe(aJoined.me);
+  const a2View = await a2.nextOfType('view');
+  expect(a2View.view.me).toBe(aJoined.me);
+
+  // место осталось connected:true на всё время (не сбрасывалось при вытеснении)
+  const aSeat = a2View.seats.find((s) => s.id === aJoined.me)!;
+  expect(aSeat.connected).toBe(true);
+
+  // старый (вытесненный) сокет больше не управляет местом — его action отклоняется
+  a.send({ t: 'action', action: { type: 'pass', card: 'x' } });
+  const rejected = await a.nextOfType('error');
+  expect(rejected.reason).toBe('вы не в комнате');
+
+  // новый сокет работает и реально управляет местом (не зависит от того, чей сейчас ход):
+  // presence от a2 доходит до b с тем же from, что и раньше был у A.
+  a2.send({ t: 'presence', pointer: [4, 5, 6], hover: null });
+  const presence = await b.nextOfType('presence');
+  expect(presence.from).toBe(aJoined.me);
+  expect(presence.pointer).toEqual([4, 5, 6]);
 });

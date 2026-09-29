@@ -53,6 +53,7 @@ export class Room {
   }
 
   setColor(id: string, color: PlayerColor): SimpleResult {
+    if (this.started) return { ok: false, reason: 'Игра уже началась' };
     const seat = this.seats_.find((s) => s.id === id);
     if (!seat) return { ok: false, reason: 'игрок не найден' };
     const taken = this.seats_.some((s) => s.id !== id && s.color === color);

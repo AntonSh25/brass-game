@@ -25,6 +25,15 @@ test('setColor: цвета уникальны — занятый цвет даё
   expect(r.setColor(b.id, 'blue')).toMatchObject({ ok: true });
 });
 
+test('setColor после старта — ошибка «Игра уже началась»', () => {
+  const r = room();
+  const a = r.addPlayer('Алиса');
+  r.addPlayer('Боб');
+  expect(r.start(a.id)).toMatchObject({ ok: true });
+  const result = r.setColor(a.id, 'green');
+  expect(result).toMatchObject({ ok: false, reason: 'Игра уже началась' });
+});
+
 test('start: не-хостом — ошибка', () => {
   const r = room();
   const a = r.addPlayer('Алиса');
