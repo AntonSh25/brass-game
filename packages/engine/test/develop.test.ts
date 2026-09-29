@@ -85,7 +85,11 @@ test('develop: жетон с символом лампочки (canDevelop=false
   const c = card('industry', ['pottery']);
   const s = withHand(s0, p, [c]);
   const action = { type: 'develop' as const, card: c.id, industries: ['pottery' as const], iron: [{ kind: 'market' as const }] };
-  expect(validate(s, p, action)).toMatchObject({ ok: false });
+  const result = validate(s, p, action);
+  expect(result).toMatchObject({ ok: false });
+  // R7 (final fix wave): reason на русском без сырого id 'pottery'.
+  expect((result as { ok: false; reason: string }).reason).toContain('гончарная мастерская');
+  expect((result as { ok: false; reason: string }).reason).not.toContain('pottery');
 });
 
 test('develop: пустой стек отрасли — нельзя', () => {
@@ -96,7 +100,11 @@ test('develop: пустой стек отрасли — нельзя', () => {
   const c = card('industry', ['coal']);
   const s = withHand(s0, p, [c]);
   const action = { type: 'develop' as const, card: c.id, industries: ['coal' as const], iron: [{ kind: 'market' as const }] };
-  expect(validate(s, p, action)).toMatchObject({ ok: false });
+  const result = validate(s, p, action);
+  expect(result).toMatchObject({ ok: false });
+  // R7 (final fix wave): reason на русском без сырого id 'coal'.
+  expect((result as { ok: false; reason: string }).reason).toContain('угольная шахта');
+  expect((result as { ok: false; reason: string }).reason).not.toContain('"coal"');
 });
 
 test('develop: одну и ту же отрасль дважды, но в стеке остался только 1 жетон — второе развитие отклоняется', () => {

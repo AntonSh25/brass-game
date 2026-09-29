@@ -11,12 +11,17 @@ import type {
 } from '../types';
 import { connected } from '../graph';
 import { locationOf, MERCHANTS } from '../data/board';
-import { tileDef } from '../data/industries';
+import { INDUSTRY_NAMES, tileDef } from '../data/industries';
 import { beerOptions, consumeBeer, flipTile } from '../resources';
 
 type SellAction = Extract<Action, { type: 'sell' }>;
 
 const SELLABLE = new Set<SellableIndustry>(['cotton', 'manufacturer', 'pottery']);
+
+// R7 (final fix wave): русское название торговца для reason (вместо сырого id).
+function merchantName(id: string): string {
+  return MERCHANTS.find((m) => m.id === id)?.name ?? id;
+}
 
 // RULES p.10 "ПРОДАЖА" + "Пивные бонусы": перевернуть свой непроданный
 // (неперевёрнутый) жетон текстильной фабрики/мануфактуры/гончарной
@@ -69,11 +74,11 @@ function applyMerchantBonus(
       const stack = p.matStack[developIndustry];
       const level = stack[0];
       if (level === undefined) {
-        return { ok: false, reason: `у вас не осталось жетонов отрасли ${developIndustry} для бесплатной модернизации` };
+        return { ok: false, reason: `у вас не осталось жетонов отрасли «${INDUSTRY_NAMES[developIndustry]}» для бесплатной модернизации` };
       }
       const def = tileDef(developIndustry, level);
       if (!def.canDevelop) {
-        return { ok: false, reason: `жетон отрасли ${developIndustry} нельзя развить (символ лампочки)` };
+        return { ok: false, reason: `жетон отрасли «${INDUSTRY_NAMES[developIndustry]}» нельзя развить (символ лампочки)` };
       }
       const players = state.players.map((x) =>
         x.id === player ? { ...x, matStack: { ...x.matStack, [developIndustry]: stack.slice(1) } } : x,
@@ -101,16 +106,16 @@ function processSale(
   if (tile.flipped) return { ok: false, reason: `жетон в слоте ${sale.slot} уже продан` };
 
   const merchantSlots = state.merchants[sale.merchant];
-  if (!merchantSlots) return { ok: false, reason: `торговец ${sale.merchant} не участвует в этой партии` };
+  if (!merchantSlots) return { ok: false, reason: `торговец «${merchantName(sale.merchant)}» не участвует в этой партии` };
   const merchantSlot = merchantSlots[sale.merchantIndex];
-  if (!merchantSlot) return { ok: false, reason: `у торговца ${sale.merchant} нет слота ${sale.merchantIndex}` };
+  if (!merchantSlot) return { ok: false, reason: `у торговца «${merchantName(sale.merchant)}» нет слота ${sale.merchantIndex}` };
   if (!merchantSlot.tile.accepts.includes(tile.industry as SellableIndustry)) {
-    return { ok: false, reason: `торговец ${sale.merchant} не принимает эту отрасль` };
+    return { ok: false, reason: `торговец «${merchantName(sale.merchant)}» не принимает отрасль «${INDUSTRY_NAMES[tile.industry]}»` };
   }
 
   const location = locationOf(sale.slot);
   if (!connected(state, location, sale.merchant)) {
-    return { ok: false, reason: `локация ${location} не связана с торговцем ${sale.merchant}` };
+    return { ok: false, reason: `локация ${location} не связана с торговцем «${merchantName(sale.merchant)}»` };
   }
 
   const def = tileDef(tile.industry, tile.level);

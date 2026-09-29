@@ -186,6 +186,18 @@ export const TILES: Record<Industry, TileDef[]> = {
   ],
 };
 
+// R7 (final fix wave): русские названия отраслей для сообщений об ошибках
+// (reason должен быть на русском без сырых id, см. constraints.md) —
+// именительный падеж, единственное число.
+export const INDUSTRY_NAMES: Record<Industry, string> = {
+  cotton: 'хлопковая фабрика',
+  manufacturer: 'мануфактура',
+  pottery: 'гончарная мастерская',
+  coal: 'угольная шахта',
+  iron: 'литейный завод',
+  brewery: 'пивоварня',
+};
+
 export function tileDef(industry: Industry, level: number): TileDef {
   const found = TILES[industry].find((t) => t.level === level);
   if (!found) throw new Error(`нет жетона ${industry} уровня ${level}`);

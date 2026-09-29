@@ -217,7 +217,10 @@ test('sell: бонус "модернизация" с отраслью без can
       },
     ],
   };
-  expect(validate(s, p, action)).toMatchObject({ ok: false });
+  const result = validate(s, p, action);
+  expect(result).toMatchObject({ ok: false });
+  // R7 (final fix wave): reason на русском без сырого id 'pottery'.
+  expect((result as { ok: false; reason: string }).reason).toContain('гончарная мастерская');
 });
 
 test('sell: бочку торговца можно взять только со слота, которому продаёшь (не с соседнего слота)', () => {
@@ -324,7 +327,11 @@ test('sell: торговец не принимает эту отрасль', () 
       { slot: 'birmingham-0', merchant: 'oxford' as const, merchantIndex: 0, beer: [{ kind: 'merchant' as const, merchant: 'oxford' as const, index: 0 }] },
     ],
   };
-  expect(validate(s, p, action)).toMatchObject({ ok: false });
+  const result = validate(s, p, action);
+  expect(result).toMatchObject({ ok: false });
+  // R7 (final fix wave): reason на русском с названиями, без сырых id.
+  expect((result as { ok: false; reason: string }).reason).toContain('Оксфорд');
+  expect((result as { ok: false; reason: string }).reason).toContain('хлопковая фабрика');
 });
 
 test('sell: локация не связана с торговцем', () => {

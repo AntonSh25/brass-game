@@ -1,5 +1,5 @@
 import type { Action, GameEvent, GameState, Industry, PlayerId, ValidationResult } from '../types';
-import { tileDef } from '../data/industries';
+import { INDUSTRY_NAMES, tileDef } from '../data/industries';
 import { consumeIron, validateIron } from '../resources';
 import { spend } from '../turn';
 
@@ -26,11 +26,11 @@ export function validateDevelop(state: GameState, player: PlayerId, action: Deve
     const stack = matStack[industry];
     const level = stack[0];
     if (level === undefined) {
-      return { ok: false, reason: `у вас не осталось жетонов отрасли ${industry}` };
+      return { ok: false, reason: `у вас не осталось жетонов отрасли «${INDUSTRY_NAMES[industry]}»` };
     }
     const def = tileDef(industry, level);
     if (!def.canDevelop) {
-      return { ok: false, reason: `жетон отрасли ${industry} нельзя развить (символ лампочки)` };
+      return { ok: false, reason: `жетон отрасли «${INDUSTRY_NAMES[industry]}» нельзя развить (символ лампочки)` };
     }
     matStack = { ...matStack, [industry]: stack.slice(1) };
   }
