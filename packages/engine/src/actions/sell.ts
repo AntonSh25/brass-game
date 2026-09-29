@@ -118,18 +118,25 @@ function processSale(
     return { ok: false, reason: `нужно потратить ${def.beerToSell} бочки(у) пива, указано ${sale.beer.length}` };
   }
 
-  const tileOptions = new Set(beerOptions(state, player, [location]));
-  const usedTileSlots = new Set<string>();
+  // Остаток бочек по каждой доступной пивоварне (RULES: у пивоварни может
+  // быть 1 или 2 бочки — в эпоху ж/д produces=2 — и обе можно потратить на
+  // одну продажу или распределить по нескольким продажам одного действия).
+  // Считаем по остатку, а не по факту использования (как validateCoal/
+  // validateIron), иначе пивоварня с 2 бочками не смогла бы отдать обе на
+  // sale с beerToSell=2.
+  const tileOptions = beerOptions(state, player, [location]);
+  const tileRemaining = new Map<string, number>(tileOptions.map((slot) => [slot, state.tiles[slot]!.resources]));
   const usedMerchantSlots = new Set<string>();
   for (const src of sale.beer) {
     if (src.kind === 'tile') {
-      if (!tileOptions.has(src.slot)) {
+      const left = tileRemaining.get(src.slot);
+      if (left === undefined) {
         return { ok: false, reason: `пивоварня ${src.slot} недоступна для продажи в слоте ${sale.slot}` };
       }
-      if (usedTileSlots.has(src.slot)) {
-        return { ok: false, reason: `пивоварня ${src.slot} уже использована в этой продаже` };
+      if (left <= 0) {
+        return { ok: false, reason: `в пивоварне ${src.slot} не осталось бочек пива для этой продажи` };
       }
-      usedTileSlots.add(src.slot);
+      tileRemaining.set(src.slot, left - 1);
     } else {
       if (src.merchant !== sale.merchant || src.index !== sale.merchantIndex) {
         return { ok: false, reason: 'бочку торговца можно взять только у того торговца, которому вы продаёте' };

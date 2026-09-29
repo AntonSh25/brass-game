@@ -463,3 +463,88 @@ test('sell: движок не мутирует входной state (deepFreeze)
   };
   expect(() => apply(s, p, action)).not.toThrow();
 });
+
+// ---------- Review fix round 1 ----------
+
+test('sell: beerToSell=0 — пустой список пива достаточен', () => {
+  let { s, p } = baseState();
+  s = withTile(s, 'birmingham-0', tile('manufacturer', p, 0, 3)); // manufacturer level3: beerToSell=0
+  s = withMerchant(s, 'oxford', [slotState(['manufacturer'], true), slotState([], false)]);
+  const c = card('industry', ['manufacturer']);
+  s = withHand(s, p, [c]);
+  const action = {
+    type: 'sell' as const,
+    card: c.id,
+    sales: [{ slot: 'birmingham-0', merchant: 'oxford' as const, merchantIndex: 0, beer: [] }],
+  };
+  expect(validate(s, p, action)).toMatchObject({ ok: true });
+  const { state } = apply(s, p, action);
+  expect(state.tiles['birmingham-0']!.flipped).toBe(true);
+});
+
+test('sell (эпоха ж/д): пивоварня с 2 бочками может отдать обе бочки на одну продажу с beerToSell=2', () => {
+  let { s, p } = baseState();
+  s = { ...s, era: 'rail' as const };
+  // pottery level 3: beerToSell=2.
+  s = withTile(s, 'coventry-1', tile('pottery', p, 0, 3));
+  s = withLink(s, 'birmingham--coventry', p);
+  s = withMerchant(s, 'oxford', [slotState(['pottery'], true), slotState([], false)]);
+  // Пивоварня уровня 1 в эпоху ж/д производит 2 бочки (producesRail=2).
+  s = withTile(s, 'stone-0', tile('brewery', p, 2));
+  const c = card('industry', ['pottery']);
+  s = withHand(s, p, [c]);
+  const action = {
+    type: 'sell' as const,
+    card: c.id,
+    sales: [
+      {
+        slot: 'coventry-1',
+        merchant: 'oxford' as const,
+        merchantIndex: 0,
+        beer: [
+          { kind: 'tile' as const, slot: 'stone-0' },
+          { kind: 'tile' as const, slot: 'stone-0' },
+        ],
+      },
+    ],
+  };
+  expect(validate(s, p, action)).toMatchObject({ ok: true });
+  const { state } = apply(s, p, action);
+  expect(state.tiles['coventry-1']!.flipped).toBe(true);
+  expect(state.tiles['stone-0']!.resources).toBe(0);
+  expect(state.tiles['stone-0']!.flipped).toBe(true);
+});
+
+test('sell (эпоха ж/д): пивоварню с 2 бочками нельзя использовать 3-й раз (в т.ч. в другой продаже того же действия)', () => {
+  let { s, p } = baseState();
+  s = { ...s, era: 'rail' as const };
+  s = withTile(s, 'coventry-1', tile('pottery', p, 0, 3)); // beerToSell=2
+  s = withLink(s, 'birmingham--coventry', p);
+  s = withMerchant(s, 'oxford', [slotState(['pottery', 'cotton'], true), slotState([], false)]);
+  s = withTile(s, 'stone-0', tile('brewery', p, 2));
+  const c = card('industry', ['pottery']);
+  s = withHand(s, p, [c]);
+  const action = {
+    type: 'sell' as const,
+    card: c.id,
+    sales: [
+      {
+        slot: 'coventry-1',
+        merchant: 'oxford' as const,
+        merchantIndex: 0,
+        beer: [
+          { kind: 'tile' as const, slot: 'stone-0' },
+          { kind: 'tile' as const, slot: 'stone-0' },
+        ],
+      },
+      {
+        // birmingham-0 — стандартный cotton-жетон из baseState(), beerToSell=1.
+        slot: 'birmingham-0',
+        merchant: 'oxford' as const,
+        merchantIndex: 0,
+        beer: [{ kind: 'tile' as const, slot: 'stone-0' }],
+      },
+    ],
+  };
+  expect(validate(s, p, action)).toMatchObject({ ok: false });
+});

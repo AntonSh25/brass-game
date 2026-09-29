@@ -145,22 +145,25 @@ export function endEra(state: GameState): { state: GameState; events: GameEvent[
   // получаете доход в конце ПОСЛЕДНЕГО РАУНДА ИГРЫ" — это относится только
   // к раунду, которым заканчивается вся партия (эпоха ж/д), а не к концу
   // эпохи каналов (игра продолжается эпохой ж/д, доход там начисляется как
-  // обычно).
+  // обычно). На конце эпохи ж/д партия просто заканчивается — следующего
+  // раунда не будет, поэтому пересчитывать turnOrder/spentThisRound там
+  // бессмысленно (Review fix round 1): это делается только для канальной
+  // эпохи, вместе с доходом.
   if (cur.era === 'canal') {
     for (const pid of cur.turnOrder) {
       const r = payIncome(cur, pid);
       cur = r.state;
       events.push(...r.events);
     }
-  }
 
-  const spentOf = new Map(cur.players.map((p) => [p.id, p.spentThisRound] as const));
-  const newTurnOrder = [...cur.turnOrder].sort((a, b) => spentOf.get(a)! - spentOf.get(b)!);
-  cur = {
-    ...cur,
-    turnOrder: newTurnOrder,
-    players: cur.players.map((p) => ({ ...p, spentThisRound: 0 })),
-  };
+    const spentOf = new Map(cur.players.map((p) => [p.id, p.spentThisRound] as const));
+    const newTurnOrder = [...cur.turnOrder].sort((a, b) => spentOf.get(a)! - spentOf.get(b)!);
+    cur = {
+      ...cur,
+      turnOrder: newTurnOrder,
+      players: cur.players.map((p) => ({ ...p, spentThisRound: 0 })),
+    };
+  }
 
   // RULES p.7 "В конце эпох": 1) очки за связи, 2) очки за перевёрнутые жетоны.
   const linkVp = scoreLinks(cur);
