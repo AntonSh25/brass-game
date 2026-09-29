@@ -1,0 +1,246 @@
+import { WebSocketServer, type WebSocket } from 'ws';
+import { RoomRegistry } from './rooms';
+import type { Room } from './room';
+import type { ClientMsg, PlayerColor, ServerMsg } from './protocol';
+
+const HEARTBEAT_MS = 15_000;
+
+interface ConnState {
+  room: Room | null;
+  playerId: string | null;
+}
+
+function send(ws: WebSocket, msg: ServerMsg): void {
+  if (ws.readyState === ws.OPEN) {
+    ws.send(JSON.stringify(msg));
+  }
+}
+
+function sendError(ws: WebSocket, reason: string): void {
+  send(ws, { t: 'error', reason });
+}
+
+const VALID_COLORS: readonly PlayerColor[] = ['red', 'blue', 'green', 'yellow'];
+
+function isValidClientMsg(x: unknown): x is ClientMsg {
+  if (typeof x !== 'object' || x === null) return false;
+  const m = x as Record<string, unknown>;
+  switch (m.t) {
+    case 'create':
+      return typeof m.name === 'string';
+    case 'join':
+      return typeof m.room === 'string' && typeof m.name === 'string';
+    case 'resume':
+      return typeof m.room === 'string' && typeof m.token === 'string';
+    case 'color':
+      return typeof m.color === 'string' && VALID_COLORS.includes(m.color as PlayerColor);
+    case 'start':
+      return true;
+    case 'action':
+      return typeof m.action === 'object' && m.action !== null;
+    case 'presence':
+      return (
+        (m.pointer === null || Array.isArray(m.pointer)) &&
+        (m.hover === null || typeof m.hover === 'string')
+      );
+    default:
+      return false;
+  }
+}
+
+/** Все подключения, сидящие в данной комнате (используется для широковещательных сообщений). */
+function connectionsInRoom(conns: Map<WebSocket, ConnState>, room: Room): [WebSocket, ConnState][] {
+  return [...conns.entries()].filter(([, c]) => c.room === room);
+}
+
+function broadcastLobbyOrView(conns: Map<WebSocket, ConnState>, room: Room): void {
+  if (!room.started) {
+    const msg: ServerMsg = { t: 'lobby', room: room.code, seats: room.seats(), started: false };
+    for (const [ws] of connectionsInRoom(conns, room)) send(ws, msg);
+  } else {
+    const seats = room.seats();
+    for (const [ws, c] of connectionsInRoom(conns, room)) {
+      if (!c.playerId) continue;
+      const view = room.viewFor(c.playerId);
+      if (!view) continue;
+      send(ws, { t: 'view', view, seats });
+    }
+  }
+}
+
+export function startServer(port: number): { close(): Promise<void>; port: number } {
+  const registry = new RoomRegistry();
+  const wss = new WebSocketServer({ port, path: '/ws' });
+  const conns = new Map<WebSocket, ConnState>();
+
+  const heartbeat = setInterval(() => {
+    for (const ws of conns.keys()) {
+      try {
+        ws.ping();
+      } catch {
+        // соединение уже мертво — событие close обработает очистку
+      }
+    }
+  }, HEARTBEAT_MS);
+  // Не держать процесс живым только из-за heartbeat-таймера (актуально для tsx watch / тестов).
+  heartbeat.unref?.();
+
+  wss.on('connection', (ws) => {
+    conns.set(ws, { room: null, playerId: null });
+
+    ws.on('message', (raw) => {
+      const state = conns.get(ws);
+      if (!state) return;
+
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw.toString());
+      } catch {
+        sendError(ws, 'некорректный JSON');
+        return;
+      }
+      if (!isValidClientMsg(parsed)) {
+        sendError(ws, 'некорректное сообщение');
+        return;
+      }
+      const msg = parsed;
+
+      try {
+        switch (msg.t) {
+          case 'create': {
+            const room = registry.create();
+            const { id, token } = room.addPlayer(msg.name);
+            state.room = room;
+            state.playerId = id;
+            send(ws, { t: 'joined', room: room.code, token, me: id });
+            broadcastLobbyOrView(conns, room);
+            break;
+          }
+          case 'join': {
+            const room = registry.get(msg.room);
+            if (!room) {
+              sendError(ws, 'комната не найдена');
+              return;
+            }
+            if (room.started) {
+              sendError(ws, 'игра уже началась');
+              return;
+            }
+            let seat: { id: string; token: string };
+            try {
+              seat = room.addPlayer(msg.name);
+            } catch (err) {
+              sendError(ws, err instanceof Error ? err.message : String(err));
+              return;
+            }
+            state.room = room;
+            state.playerId = seat.id;
+            send(ws, { t: 'joined', room: room.code, token: seat.token, me: seat.id });
+            broadcastLobbyOrView(conns, room);
+            break;
+          }
+          case 'resume': {
+            const room = registry.get(msg.room);
+            if (!room) {
+              sendError(ws, 'комната не найдена');
+              return;
+            }
+            const id = room.resume(msg.token);
+            if (!id) {
+              sendError(ws, 'неверный токен');
+              return;
+            }
+            state.room = room;
+            state.playerId = id;
+            room.setConnected(id, true);
+            send(ws, { t: 'joined', room: room.code, token: msg.token, me: id });
+            broadcastLobbyOrView(conns, room);
+            break;
+          }
+          case 'color': {
+            if (!state.room || !state.playerId) {
+              sendError(ws, 'вы не в комнате');
+              return;
+            }
+            const result = state.room.setColor(state.playerId, msg.color);
+            if (!result.ok) {
+              sendError(ws, result.reason);
+              return;
+            }
+            broadcastLobbyOrView(conns, state.room);
+            break;
+          }
+          case 'start': {
+            if (!state.room || !state.playerId) {
+              sendError(ws, 'вы не в комнате');
+              return;
+            }
+            const result = state.room.start(state.playerId);
+            if (!result.ok) {
+              sendError(ws, result.reason);
+              return;
+            }
+            broadcastLobbyOrView(conns, state.room);
+            break;
+          }
+          case 'action': {
+            if (!state.room || !state.playerId) {
+              sendError(ws, 'вы не в комнате');
+              return;
+            }
+            const result = state.room.handleAction(state.playerId, msg.action);
+            if (!result.ok) {
+              sendError(ws, result.reason);
+              return;
+            }
+            const room = state.room;
+            const eventsMsg: ServerMsg = { t: 'events', events: result.events };
+            for (const [peer] of connectionsInRoom(conns, room)) send(peer, eventsMsg);
+            broadcastLobbyOrView(conns, room);
+            break;
+          }
+          case 'presence': {
+            if (!state.room || !state.playerId) return;
+            const room = state.room;
+            const from = state.playerId;
+            const out: ServerMsg = { t: 'presence', from, pointer: msg.pointer, hover: msg.hover };
+            for (const [peer] of connectionsInRoom(conns, room)) {
+              if (peer === ws) continue;
+              send(peer, out);
+            }
+            break;
+          }
+        }
+      } catch (err) {
+        sendError(ws, err instanceof Error ? err.message : String(err));
+      }
+    });
+
+    ws.on('close', () => {
+      const state = conns.get(ws);
+      conns.delete(ws);
+      if (state?.room && state.playerId) {
+        state.room.setConnected(state.playerId, false);
+        broadcastLobbyOrView(conns, state.room);
+      }
+    });
+
+    ws.on('error', () => {
+      // 'close' сработает следом — там и происходит очистка.
+    });
+  });
+
+  const addr = wss.address();
+  const actualPort = typeof addr === 'object' && addr !== null ? addr.port : port;
+
+  return {
+    port: actualPort,
+    close(): Promise<void> {
+      clearInterval(heartbeat);
+      return new Promise((resolve, reject) => {
+        wss.close((err) => (err ? reject(err) : resolve()));
+        for (const ws of conns.keys()) ws.terminate();
+      });
+    },
+  };
+}
