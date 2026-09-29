@@ -58,7 +58,7 @@ import { merchantTilesFor, merchantsFor } from './data/merchantTiles';
 
 const INDUSTRIES = Object.keys(TILES) as Industry[];
 
-function cardFromDef(def: CardDef, id: string): Card {
+export function cardFromDef(def: CardDef, id: string): Card {
   if (def.kind === 'location') return { id, kind: 'location', location: def.location };
   return { id, kind: 'industry', industries: def.industries };
 }
