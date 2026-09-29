@@ -164,7 +164,7 @@ export function validateBuild(state: GameState, player: PlayerId, action: BuildA
   }
   const def = tileDef(action.industry, level);
   if (!def.eras.includes(state.era)) {
-    return { ok: false, reason: 'Этот жетон нельзя строить в эту эпоху — модернизируйте его' };
+    return { ok: false, reason: 'этот жетон нельзя строить в эту эпоху — модернизируйте его' };
   }
 
   if (state.era === 'canal') {

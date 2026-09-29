@@ -187,7 +187,7 @@ test('build: жетон без текущей эпохи в eras — нельз�
   const action = { type: 'build' as const, card: c.id, slot: 'dudley-0', industry: 'coal' as const, coal: [], iron: [] };
   expect(validate(s, p, action)).toMatchObject({
     ok: false,
-    reason: 'Этот жетон нельзя строить в эту эпоху — модернизируйте его',
+    reason: 'этот жетон нельзя строить в эту эпоху — модернизируйте его',
   });
 });
 
