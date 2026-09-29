@@ -130,12 +130,12 @@ export const TILES: Record<Industry, TileDef[]> = {
   // count по уровням пересчитан по фактическим жетонам одного цвета на
   // перфокарте (Жетоны-p1.png, лицевая сторона): 1,2,1,1,2,1,1,2 = 11.
   // linkVp пересчитан по обороту (Жетоны-p2.png): двойной значок только на
-  // уровнях 1 и 5, у остальных — одинарный (значок связи присутствует на
-  // каждом жетоне, включая III и VII — не отсутствует, как предполагалось).
+  // уровнях 1 и 5; уровни III и VII — нет значка связи на обороте жетона
+  // (Жетоны-p2.png); остальные уровни — одинарный значок связи.
   manufacturer: [
     { industry: 'manufacturer', level: 1, count: 1, cost: { money: 8, coal: 1, iron: 0 }, produces: 0, beerToSell: 1, vp: 3, linkVp: 2, income: 5, eras: [...CANAL_ONLY], canDevelop: true },
     { industry: 'manufacturer', level: 2, count: 2, cost: { money: 10, coal: 0, iron: 1 }, produces: 0, beerToSell: 1, vp: 5, linkVp: 1, income: 1, eras: [...BOTH_ERAS], canDevelop: true },
-    { industry: 'manufacturer', level: 3, count: 1, cost: { money: 12, coal: 2, iron: 0 }, produces: 0, beerToSell: 0, vp: 4, linkVp: 1, income: 4, eras: [...BOTH_ERAS], canDevelop: true },
+    { industry: 'manufacturer', level: 3, count: 1, cost: { money: 12, coal: 2, iron: 0 }, produces: 0, beerToSell: 0, vp: 4, linkVp: 0, income: 4, eras: [...BOTH_ERAS], canDevelop: true },
     { industry: 'manufacturer', level: 4, count: 1, cost: { money: 8, coal: 0, iron: 1 }, produces: 0, beerToSell: 1, vp: 3, linkVp: 1, income: 6, eras: [...BOTH_ERAS], canDevelop: true },
     { industry: 'manufacturer', level: 5, count: 2, cost: { money: 16, coal: 1, iron: 0 }, produces: 0, beerToSell: 2, vp: 8, linkVp: 2, income: 2, eras: [...BOTH_ERAS], canDevelop: true },
     { industry: 'manufacturer', level: 6, count: 1, cost: { money: 20, coal: 0, iron: 0 }, produces: 0, beerToSell: 1, vp: 7, linkVp: 1, income: 6, eras: [...BOTH_ERAS], canDevelop: true },
@@ -143,7 +143,7 @@ export const TILES: Record<Industry, TileDef[]> = {
     // держать собственное прочтение изображения (жетон не показывает значок
     // пива на лицевой стороне планшета), несмотря на более раннюю память
     // контроллера про beer:1.
-    { industry: 'manufacturer', level: 7, count: 1, cost: { money: 16, coal: 1, iron: 1 }, produces: 0, beerToSell: 0, vp: 9, linkVp: 1, income: 4, eras: [...BOTH_ERAS], canDevelop: true },
+    { industry: 'manufacturer', level: 7, count: 1, cost: { money: 16, coal: 1, iron: 1 }, produces: 0, beerToSell: 0, vp: 9, linkVp: 0, income: 4, eras: [...BOTH_ERAS], canDevelop: true },
     { industry: 'manufacturer', level: 8, count: 2, cost: { money: 20, coal: 0, iron: 2 }, produces: 0, beerToSell: 1, vp: 11, linkVp: 1, income: 1, eras: [...BOTH_ERAS], canDevelop: true },
   ],
   // Ruling (Fix round 2): игровой level = печатная римская цифра на жетоне,
