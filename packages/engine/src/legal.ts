@@ -16,7 +16,7 @@ import type {
 } from './types';
 import { validate } from './engine';
 import { playerNetwork, connected, distances } from './graph';
-import { beerOptions } from './resources';
+import { beerOptions, consumeCoal } from './resources';
 import { LINKS, LINKS_BY_ID, LOCATIONS, MERCHANTS, locationOf } from './data/board';
 import { tileDef } from './data/industries';
 import { nextTileLevel } from './actions/build';
@@ -221,7 +221,16 @@ function networkCandidates(state: GameState, player: PlayerId, p: PlayerState): 
     const coal1 = coalSourcesGreedy(state, [first.a, first.b], 1);
     actions.push({ type: 'network', card, links: [first.id], coal: coal1, beer: [] });
 
-    const stateWithFirst = { ...state, links: { ...state.links, [first.id]: player } };
+    // R8 (final fix wave): зеркалим placeLinksAndCoal в actions/network.ts —
+    // связь 1 кладётся, coal1 ТРАТИТСЯ, только потом ищем coal2/пиво для
+    // связи 2 (на состоянии, где связь 2 уже тоже положена). Раньше coal2
+    // искался на состоянии ДО потраты coal1 — если единственная связанная
+    // шахта имела 1 куб, жадный поиск предлагал её же на обе связи, validate()
+    // честно отклонял такой кандидат, и вся пара (first, second) пропадала
+    // из legalActions, хотя валидная раскладка (2-й уголь с рынка) была.
+    let stateAfterFirst = { ...state, links: { ...state.links, [first.id]: player } };
+    stateAfterFirst = consumeCoal(stateAfterFirst, coal1).state;
+
     const netAfterFirst = new Set<NodeId>(netEmpty ? [] : net);
     netAfterFirst.add(first.a);
     netAfterFirst.add(first.b);
@@ -230,8 +239,10 @@ function networkCandidates(state: GameState, player: PlayerId, p: PlayerState): 
       (l) => l.rail && l.id !== first.id && !state.links[l.id] && (netAfterFirst.has(l.a) || netAfterFirst.has(l.b)),
     );
     for (const second of secondCandidates) {
-      const coal2 = coalSourcesGreedy(stateWithFirst, [second.a, second.b], 1);
-      const beerSlot = beerTileSourceOf(stateWithFirst, player, [second.a, second.b]);
+      const stateWithBothLinks = { ...stateAfterFirst, links: { ...stateAfterFirst.links, [second.id]: player } };
+      const coal2 = coalSourcesGreedy(stateWithBothLinks, [second.a, second.b], 1);
+      const stateAfterBoth = consumeCoal(stateWithBothLinks, coal2).state;
+      const beerSlot = beerTileSourceOf(stateAfterBoth, player, [second.a, second.b]);
       if (beerSlot === null) continue;
       actions.push({
         type: 'network',
