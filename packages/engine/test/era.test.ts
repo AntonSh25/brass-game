@@ -5,6 +5,7 @@ import { score } from '../src/index';
 import { tileDef } from '../src/data/industries';
 import type { PlacedTile } from '../src/types';
 import { card, deepFreeze, game, patchPlayer, withHand, withLink, withTile } from './helpers';
+import { MERCHANTS } from '../src/data/board';
 
 const tile = (industry: PlacedTile['industry'], owner: string, level: number, flipped: boolean, resources = 0): PlacedTile => ({
   owner,
@@ -156,6 +157,25 @@ test('endEra: linkVp связи kidderminster--worcester учитывает also
   const eraEnd = events.find((e) => e.type === 'era-end') as Extract<(typeof events)[number], { type: 'era-end' }>;
   // linkVp = endpointLinkVp(worcester)=0 + endpointLinkVp(kidderminster)=0 + также ферма.
   expect(eraEnd.vp[a]).toBe(tileDef('brewery', 1).linkVp + tileDef('brewery', 1).vp);
+});
+
+// R2 (final fix wave), RULES p.7 "Получите очки за каналы или железные
+// дороги": "Каждый ваш жетон сообщения приносит 1 ОП за каждый символ в
+// локациях, к которым он примыкает" — символ торговца напечатан на клетке
+// локации независимо от того, участвует ли этот торговец при данном числе
+// игроков (см. R2 в graph.test.ts). linkVp торговца должен начисляться,
+// даже если nottingham не участвует в 2p (state.merchants.nottingham нет).
+test('endEra: linkVp торговца начисляется, даже если он не участвует при этом числе игроков', () => {
+  let s = game(2);
+  const [a] = s.turnOrder as [string, string];
+  expect(s.merchants.nottingham).toBeUndefined();
+  s = withLink(s, 'derby--nottingham', a);
+  s = { ...s, deck: [], players: s.players.map((p) => ({ ...p, hand: [] })) };
+
+  const { events } = endEra(s);
+  const eraEnd = events.find((e) => e.type === 'era-end') as Extract<(typeof events)[number], { type: 'era-end' }>;
+  const nottingham = MERCHANTS.find((m) => m.id === 'nottingham')!;
+  expect(eraEnd.vp[a]).toBe(nottingham.linkVp);
 });
 
 // ---------- endEra: конец эпохи ж/д = конец игры ----------

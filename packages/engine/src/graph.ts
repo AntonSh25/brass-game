@@ -1,5 +1,5 @@
-import type { GameState, MerchantId, NodeId, PlayerId, SlotId } from './types';
-import { LINKS_BY_ID, locationOf } from './data/board';
+import type { GameState, NodeId, PlayerId, SlotId } from './types';
+import { LINKS_BY_ID, MERCHANTS, locationOf } from './data/board';
 
 // Граф связей и сеть игрока.
 // RULES p.6 "Строительство"/"Соединение" — сеть игрока = локации с его
@@ -80,11 +80,22 @@ export function connected(state: GameState, from: NodeId, to: NodeId): boolean {
   return distances(state, [from]).has(to);
 }
 
-/** Есть ли связь хотя бы с одним торговцем, участвующим в этой партии. */
+/**
+ * Есть ли связь хотя бы с одной из 5 локаций коммерсантов.
+ * RULES p.8 "Потребление угля" п.2: "необходимо соединение с символом
+ * (иконка коммерсанта), который встречается на ВСЕХ локациях с клетками
+ * коммерсантов (Уоррингтон, Шрусбери, Ноттингем, Глостер и Оксфорд)" — и
+ * там же "Строительство при отсутствии ваших жетонов на поле" (RULES p.9)
+ * говорит про шахту, "соединённую с какой-либо клеткой коммерсанта (ДАЖЕ
+ * БЕЗ ЖЕТОНА КОММЕРСАНТА)". Символ на клетке — часть печатного поля, не
+ * зависит от того, участвует ли этот торговец при данном числе игроков
+ * (т.е. заведён ли он в state.merchants) — поэтому здесь проверяются все
+ * 5 локаций MERCHANTS, а не только активные для текущей партии.
+ */
 export function connectedToAnyMerchant(state: GameState, from: NodeId[]): boolean {
   const dist = distances(state, from);
-  for (const merchant of Object.keys(state.merchants) as MerchantId[]) {
-    if (dist.has(merchant)) return true;
+  for (const merchant of MERCHANTS) {
+    if (dist.has(merchant.id)) return true;
   }
   return false;
 }

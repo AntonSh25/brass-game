@@ -24,8 +24,15 @@ function isLocation(id: NodeId): id is LocationId {
 /**
  * ОП за одну "оконечность" связи (RULES p.7 "Получите очки за каналы или
  * железные дороги"): для локации/фермы — сумма linkVp ПЕРЕВЁРНУТЫХ жетонов
- * предприятий в ней (любого владельца); для торговца, участвующего в
- * партии, — фиксированный MerchantDef.linkVp.
+ * предприятий в ней (любого владельца); для торговца — фиксированный
+ * MerchantDef.linkVp.
+ *
+ * R2 (final fix wave): начисляется независимо от того, участвует ли этот
+ * торговец при данном числе игроков (т.е. заведён ли он в state.merchants).
+ * RULES p.7: "Каждый ваш жетон сообщения приносит 1 ОП за каждый символ в
+ * локациях, к которым он примыкает" — символ напечатан на клетке локации,
+ * это свойство поля, а не текущей партии (см. graph.ts connectedToAnyMerchant
+ * за той же логикой для доступа к рынку угля/железа).
  */
 function endpointLinkVp(state: GameState, node: NodeId): number {
   if (isLocation(node)) {
@@ -38,10 +45,7 @@ function endpointLinkVp(state: GameState, node: NodeId): number {
     return sum;
   }
   const merchantDef = MERCHANTS.find((m) => m.id === node);
-  if (merchantDef && state.merchants[node as MerchantId]) {
-    return merchantDef.linkVp;
-  }
-  return 0;
+  return merchantDef ? merchantDef.linkVp : 0;
 }
 
 /** ОП за построенные связи: каждая связь приносит владельцу сумму по обоим концам (см. endpointLinkVp). */

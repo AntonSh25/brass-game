@@ -63,6 +63,19 @@ test('уголь с рынка только при связи с торговц�
   expect(validateCoal(s, ['birmingham'], [{ kind: 'market' }], 1).ok).toBe(false);
 });
 
+// R2 (final fix wave), RULES p.8 "Соединённые локации"/"Потребление угля":
+// клетка коммерсанта считается местом связи "на всех локациях с клетками
+// коммерсантов (Уоррингтон, Шрусбери, Ноттингем, Глостер и Оксфорд)" — даже
+// если этот торговец не участвует в партии текущего числа игроков (в 2p
+// nottingham/warrington не заведены в state.merchants).
+test('R2: connectedToAnyMerchant считает ВСЕ 5 локаций торговцев, даже не участвующих при этом числе игроков', () => {
+  let s = game(2); // nottingham/warrington не участвуют в 2p
+  expect(s.merchants.nottingham).toBeUndefined();
+  s = withLink(s, 'derby--nottingham', 'p0');
+  expect(connectedToAnyMerchant(s, ['derby'])).toBe(true);
+  expect(validateCoal(s, ['derby'], [{ kind: 'market' }], 1).ok).toBe(true);
+});
+
 test('железо с рынка при пустом поле — без связи', () => {
   expect(validateIron(game(2), [{ kind: 'market' }], 1).ok).toBe(true);
 });
