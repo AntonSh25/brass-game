@@ -1,0 +1,429 @@
+{
+  "links": {
+    "belper--derby": [
+      0.674,
+      0.2011,
+      2.1489
+    ],
+    "belper--leek": [
+      0.64,
+      0.0964,
+      0.0055
+    ],
+    "birmingham--coventry": [
+      0.6957,
+      0.7459,
+      0.1609
+    ],
+    "birmingham--dudley": [
+      0.4941,
+      0.7113,
+      -2.9623
+    ],
+    "birmingham--nuneaton": [
+      0.6278,
+      0.6807,
+      2.247
+    ],
+    "birmingham--oxford": [
+      0.6512,
+      0.7821,
+      0.7131
+    ],
+    "birmingham--redditch": [
+      0.5754,
+      0.7843,
+      1.8158
+    ],
+    "birmingham--tamworth": [
+      0.6311,
+      0.6317,
+      -1.1638
+    ],
+    "birmingham--walsall": [
+      0.5537,
+      0.6595,
+      -2.0473
+    ],
+    "birmingham--worcester": [
+      0.4562,
+      0.8083,
+      2.6024
+    ],
+    "burton-on-trent--cannock": [
+      0.5203,
+      0.4506,
+      -0.6311
+    ],
+    "burton-on-trent--derby": [
+      0.5849,
+      0.3621,
+      1.9274
+    ],
+    "burton-on-trent--stone": [
+      0.4306,
+      0.3509,
+      0.472
+    ],
+    "burton-on-trent--tamworth": [
+      0.6183,
+      0.4768,
+      0.8151
+    ],
+    "burton-on-trent--walsall": [
+      0.5409,
+      0.5047,
+      1.831
+    ],
+    "cannock--farm-cannock": [
+      0.3933,
+      0.4562,
+      -2.8379
+    ],
+    "cannock--stafford": [
+      0.4066,
+      0.4284,
+      0.6561
+    ],
+    "cannock--walsall": [
+      0.4974,
+      0.5364,
+      1.2064
+    ],
+    "cannock--wolverhampton": [
+      0.4295,
+      0.5247,
+      2.412
+    ],
+    "coalbrookdale--kidderminster": [
+      0.273,
+      0.7008,
+      -2.0389
+    ],
+    "coalbrookdale--shrewsbury": [
+      0.1537,
+      0.5682,
+      -2.6909
+    ],
+    "coalbrookdale--wolverhampton": [
+      0.3025,
+      0.5843,
+      -0.2135
+    ],
+    "coventry--nuneaton": [
+      0.7342,
+      0.698,
+      0.7645
+    ],
+    "derby--nottingham": [
+      0.752,
+      0.2195,
+      -0.5314
+    ],
+    "derby--uttoxeter": [
+      0.5582,
+      0.2774,
+      0.5266
+    ],
+    "dudley--kidderminster": [
+      0.361,
+      0.747,
+      -0.9496
+    ],
+    "dudley--wolverhampton": [
+      0.3905,
+      0.6306,
+      1.44
+    ],
+    "gloucester--redditch": [
+      0.5147,
+      0.8757,
+      2.4905
+    ],
+    "gloucester--worcester": [
+      0.3955,
+      0.8996,
+      0.1602
+    ],
+    "kidderminster--worcester": [
+      0.3231,
+      0.8439,
+      -1.5708
+    ],
+    "leek--stoke-on-trent": [
+      0.4473,
+      0.137,
+      -0.4262
+    ],
+    "nuneaton--tamworth": [
+      0.6696,
+      0.5838,
+      1.6389
+    ],
+    "oxford--redditch": [
+      0.6373,
+      0.8378,
+      -0.0294
+    ],
+    "stafford--stone": [
+      0.317,
+      0.3287,
+      1.1674
+    ],
+    "stoke-on-trent--stone": [
+      0.327,
+      0.2306,
+      2.0842
+    ],
+    "stoke-on-trent--warrington": [
+      0.2752,
+      0.112,
+      0.6839
+    ],
+    "stone--uttoxeter": [
+      0.4039,
+      0.2663,
+      -0.1558
+    ],
+    "tamworth--walsall": [
+      0.5955,
+      0.5626,
+      2.7963
+    ],
+    "walsall--wolverhampton": [
+      0.4501,
+      0.5788,
+      0.1705
+    ]
+  },
+  "markets": {
+    "coal": [
+      0.869,
+      0.3899
+    ],
+    "iron": [
+      0.9247,
+      0.3899
+    ]
+  },
+  "merchants": {
+    "gloucester": [
+      0.4679,
+      0.9269
+    ],
+    "nottingham": [
+      0.898,
+      0.1337
+    ],
+    "oxford": [
+      0.713,
+      0.8534
+    ],
+    "shrewsbury": [
+      0.0869,
+      0.5348
+    ],
+    "warrington": [
+      0.1939,
+      0.0758
+    ]
+  },
+  "slots": {
+    "belper-0": [
+      0.7052,
+      0.0624
+    ],
+    "belper-1": [
+      0.7498,
+      0.0624
+    ],
+    "belper-2": [
+      0.7943,
+      0.0624
+    ],
+    "birmingham-0": [
+      0.5726,
+      0.6573
+    ],
+    "birmingham-1": [
+      0.6061,
+      0.6573
+    ],
+    "birmingham-2": [
+      0.5726,
+      0.6974
+    ],
+    "birmingham-3": [
+      0.6061,
+      0.6974
+    ],
+    "burton-on-trent-0": [
+      0.5504,
+      0.3855
+    ],
+    "burton-on-trent-1": [
+      0.5793,
+      0.3855
+    ],
+    "cannock-0": [
+      0.4534,
+      0.4479
+    ],
+    "cannock-1": [
+      0.5002,
+      0.4479
+    ],
+    "coalbrookdale-0": [
+      0.2328,
+      0.5348
+    ],
+    "coalbrookdale-1": [
+      0.1872,
+      0.5793
+    ],
+    "coalbrookdale-2": [
+      0.2328,
+      0.5793
+    ],
+    "coventry-0": [
+      0.7799,
+      0.7342
+    ],
+    "coventry-1": [
+      0.8044,
+      0.6818
+    ],
+    "coventry-2": [
+      0.8244,
+      0.7342
+    ],
+    "derby-0": [
+      0.5971,
+      0.2094
+    ],
+    "derby-1": [
+      0.5838,
+      0.2763
+    ],
+    "derby-2": [
+      0.6283,
+      0.2763
+    ],
+    "dudley-0": [
+      0.3855,
+      0.6607
+    ],
+    "dudley-1": [
+      0.4133,
+      0.6607
+    ],
+    "farm-cannock-0": [
+      0.3097,
+      0.43
+    ],
+    "farm-kidderminster-0": [
+      0.2585,
+      0.8166
+    ],
+    "kidderminster-0": [
+      0.293,
+      0.7598
+    ],
+    "kidderminster-1": [
+      0.342,
+      0.7598
+    ],
+    "leek-0": [
+      0.5247,
+      0.0691
+    ],
+    "leek-1": [
+      0.5515,
+      0.0691
+    ],
+    "nuneaton-0": [
+      0.6529,
+      0.6038
+    ],
+    "nuneaton-1": [
+      0.6796,
+      0.6038
+    ],
+    "redditch-0": [
+      0.5481,
+      0.8111
+    ],
+    "redditch-1": [
+      0.5749,
+      0.8111
+    ],
+    "stafford-0": [
+      0.3119,
+      0.3387
+    ],
+    "stafford-1": [
+      0.3587,
+      0.3387
+    ],
+    "stoke-on-trent-0": [
+      0.3476,
+      0.0936
+    ],
+    "stoke-on-trent-1": [
+      0.3342,
+      0.1448
+    ],
+    "stoke-on-trent-2": [
+      0.3699,
+      0.1448
+    ],
+    "stone-0": [
+      0.283,
+      0.2518
+    ],
+    "stone-1": [
+      0.3119,
+      0.2518
+    ],
+    "tamworth-0": [
+      0.6595,
+      0.5036
+    ],
+    "tamworth-1": [
+      0.6863,
+      0.5036
+    ],
+    "uttoxeter-0": [
+      0.4969,
+      0.2206
+    ],
+    "uttoxeter-1": [
+      0.5236,
+      0.2206
+    ],
+    "walsall-0": [
+      0.5036,
+      0.5615
+    ],
+    "walsall-1": [
+      0.5325,
+      0.5615
+    ],
+    "wolverhampton-0": [
+      0.3576,
+      0.537
+    ],
+    "wolverhampton-1": [
+      0.4055,
+      0.537
+    ],
+    "worcester-0": [
+      0.3097,
+      0.8512
+    ],
+    "worcester-1": [
+      0.3576,
+      0.8512
+    ]
+  }
+}
