@@ -2,6 +2,11 @@ import { useTexture } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
 import { SRGBColorSpace } from 'three';
+import type { MerchantId, PlayerId, PlayerView } from '@brass/engine';
+import type { SeatInfo } from '@brass/server/src/protocol';
+import { merchantPos } from '../layout/layout';
+import { PLAYER_COLOR_HEX } from '../theme/colors';
+import { LinkPiece, ResourceStack, TilePiece } from './pieces';
 
 /**
  * Сторона квадратного поля в мировых единицах (плоскость XZ, центр (0,0,0)).
@@ -32,7 +37,22 @@ const FRAME_Y = 0.01;
  * — на дальней стороне стола (z=-5), низ — на ближней (z=+5, к камере по
  * умолчанию [0, 9, 9]).
  */
-export function Board(): JSX.Element {
+/** Цвет владельца по его PlayerId (через посадочные места); неизвестный игрок — нейтральный серый (не должно происходить при валидном `view`/`seats`). */
+const FALLBACK_COLOR = '#8a8378';
+
+function colorFor(seats: SeatInfo[], playerId: PlayerId): string {
+  const seat = seats.find((s) => s.id === playerId);
+  return seat ? PLAYER_COLOR_HEX[seat.color] : FALLBACK_COLOR;
+}
+
+export interface BoardProps {
+  /** Состояние партии (со стороны текущего игрока) — жетоны, связи, торговцы. Без него доска рисуется пустой (лобби/калибратор). */
+  view?: PlayerView;
+  /** Цвета/имена игроков за столом — нужны, чтобы раскрасить жетоны/связи владельцем. */
+  seats?: SeatInfo[];
+}
+
+export function Board({ view, seats = [] }: BoardProps): JSX.Element {
   const texture = useTexture('/board.webp');
   const gl = useThree((state) => state.gl);
 
@@ -52,6 +72,34 @@ export function Board(): JSX.Element {
         <planeGeometry args={[BOARD_SIZE, BOARD_SIZE]} />
         <meshStandardMaterial map={texture} roughness={0.9} />
       </mesh>
+
+      {view && (
+        <>
+          {Object.entries(view.tiles).map(([slot, tile]) => (
+            <TilePiece key={slot} slot={slot} tile={tile} color={colorFor(seats, tile.owner)} />
+          ))}
+
+          {Object.entries(view.links).map(([linkId, owner]) => (
+            <LinkPiece key={linkId} link={linkId} color={colorFor(seats, owner)} era={view.era} />
+          ))}
+
+          {Object.entries(view.merchants).map(([merchantId, slots]) =>
+            (slots ?? []).map((slot, index) => {
+              if (!slot.beer) return null;
+              const base = merchantPos(merchantId as MerchantId);
+              const offset = (index - ((slots?.length ?? 1) - 1) / 2) * 0.12;
+              return (
+                <ResourceStack
+                  key={`${merchantId}-${index}`}
+                  kind="beer"
+                  count={1}
+                  at={[base[0] + offset, base[1] + 0.025, base[2]]}
+                />
+              );
+            }),
+          )}
+        </>
+      )}
     </group>
   );
 }

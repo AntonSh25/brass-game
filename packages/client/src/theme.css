@@ -152,6 +152,172 @@ input {
   padding: 0;
 }
 
+/* HUD поверх стола (см. App.tsx: GameHud — раскладка панелей документирована там же). */
+
+.hud-panel {
+  position: absolute;
+  pointer-events: auto;
+  background: rgba(239, 227, 200, 0.92);
+  border: 2px solid var(--brass);
+  border-radius: 6px;
+  padding: 0.6rem 0.8rem;
+  color: var(--ink);
+  font-size: 0.85rem;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.hud-panel h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.hud-players {
+  top: 1rem;
+  left: 1rem;
+  min-width: 220px;
+}
+
+.hud-players ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.hud-players li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid rgba(176, 141, 87, 0.4);
+}
+
+.hud-players li.current-turn {
+  outline: 2px solid var(--burgundy);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.hud-players .player-name {
+  font-weight: 700;
+}
+
+.hud-players .player-stats {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
+.hud-players .swatch {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  border: 1px solid var(--ink);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.hud-players .badge.turn {
+  background: var(--burgundy);
+}
+
+.hud-markets {
+  top: 1rem;
+  right: 1rem;
+  min-width: 200px;
+}
+
+.hud-markets .market-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.15rem 0;
+}
+
+.hud-markets .market-label {
+  font-weight: 700;
+}
+
+.hud-markets .market-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  margin-top: 0.4rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid rgba(176, 141, 87, 0.4);
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
+.hud-log {
+  bottom: 1rem;
+  left: 1rem;
+  max-width: 320px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.hud-log ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.hud-log li {
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+
+.hud-hand {
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: -0.5rem;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+.hand-card {
+  width: 88px;
+  min-height: 120px;
+  margin-left: -18px;
+  background: #fffaf0;
+  border: 2px solid var(--brass);
+  border-radius: 6px;
+  padding: 0.4rem;
+  font-size: 0.72rem;
+  text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  transform-origin: bottom center;
+  transition: transform 0.15s ease;
+}
+
+.hand-card:first-child {
+  margin-left: 0;
+}
+
+.hand-card:hover {
+  transform: translateY(-12px) !important;
+  z-index: 1;
+}
+
+.hand-card.wild {
+  background: var(--green);
+  color: var(--parchment);
+  font-weight: 700;
+}
+
 .toast {
   position: fixed;
   bottom: 1.5rem;

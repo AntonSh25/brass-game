@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
-import type { PlayerColor } from '@brass/server/src/protocol';
 import type { UseConnection } from '../net/useConnection';
+import { PLAYER_COLORS, PLAYER_COLOR_HEX, PLAYER_COLOR_LABEL } from '../theme/colors';
 
-const COLORS: { value: PlayerColor; label: string; hex: string }[] = [
-  { value: 'red', label: 'Красный', hex: '#b5322b' },
-  { value: 'blue', label: 'Синий', hex: '#2f5d8a' },
-  { value: 'green', label: 'Зелёный', hex: '#3f7a3a' },
-  { value: 'yellow', label: 'Жёлтый', hex: '#c9a227' },
-];
+const COLORS = PLAYER_COLORS.map((value) => ({
+  value,
+  label: PLAYER_COLOR_LABEL[value],
+  hex: PLAYER_COLOR_HEX[value],
+}));
 
 function initialRoomCode(): string {
   try {
