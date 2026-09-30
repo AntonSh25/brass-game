@@ -8,8 +8,8 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from 'react';
-import { Vector3 } from 'three';
 import { Board } from './Board';
+import { stepTowards } from './cameraMotion';
 import { DEFAULT_CAMERA_PRESET, TOP_CAMERA_PRESET, type CameraPreset } from './cameraPresets';
 
 /** Инстанс `OrbitControls` (`three-stdlib`), выведенный из самого компонента,
@@ -22,40 +22,76 @@ const TABLE_COLOR = '#3b2a1a';
 /** Насколько далеко от центра стола можно увести цель `OrbitControls`. */
 const PAN_LIMIT = TABLE_SIZE / 2 - 2;
 
-/** Скорость сглаживания при переходе между пресетами камеры (0..1 за кадр). */
-const CAMERA_LERP = 0.08;
+/** Коэффициент шага интерполяции камеры/цели к пресету (0..1 за кадр). */
+const CAMERA_ALPHA = 0.12;
+/** Порог (в мировых единицах), при котором анимация камеры считается завершённой. */
+const CAMERA_EPS = 0.01;
 
 function clampPan(value: number): number {
   return Math.min(PAN_LIMIT, Math.max(-PAN_LIMIT, value));
 }
 
+/** `true`, если клавиатурное событие пришло из поля ввода — такие события игнорируем. */
+function isFromEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  if (target.isContentEditable) {
+    return true;
+  }
+  return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT';
+}
+
 /**
- * Плавно ведёт камеру и цель `OrbitControls` к текущему пресету
- * (см. клавиши `T`/`R` в `Table`), не конфликтуя с ручным управлением:
- * между переключениями пресет не меняется, и `OrbitControls` продолжает
- * получать пользовательский ввод как обычно.
+ * Ведёт камеру и цель `OrbitControls` к текущему пресету только во время
+ * активной анимации (после нажатия `T`/`R`) — `useFrame` пуст (no-op), пока
+ * `animatingRef.current === false`, поэтому не спорит с автоматическим
+ * `controls.update()`, который drei вызывает на каждом кадре сам
+ * (приоритет -1, см. `@react-three/drei/core/OrbitControls`). Шаг
+ * интерполяции и условие остановки — чистая функция `stepTowards`
+ * (`cameraMotion.ts`), протестированная отдельно.
  */
 function CameraRig({
   controlsRef,
   presetRef,
+  animatingRef,
 }: {
   controlsRef: MutableRefObject<OrbitControlsHandle | null>;
   presetRef: MutableRefObject<CameraPreset>;
+  animatingRef: MutableRefObject<boolean>;
 }): null {
   const camera = useThree((state) => state.camera);
-  const scratchPos = useRef(new Vector3()).current;
-  const scratchTarget = useRef(new Vector3()).current;
 
   useFrame(() => {
+    if (!animatingRef.current) {
+      return;
+    }
+
     const preset = presetRef.current;
-    scratchPos.set(preset.position[0], preset.position[1], preset.position[2]);
-    camera.position.lerp(scratchPos, CAMERA_LERP);
+
+    const posStep = stepTowards(
+      [camera.position.x, camera.position.y, camera.position.z],
+      preset.position,
+      CAMERA_ALPHA,
+      CAMERA_EPS,
+    );
+    camera.position.set(posStep.next[0], posStep.next[1], posStep.next[2]);
 
     const controls = controlsRef.current;
+    let targetDone = true;
     if (controls) {
-      scratchTarget.set(preset.target[0], preset.target[1], preset.target[2]);
-      controls.target.lerp(scratchTarget, CAMERA_LERP);
-      controls.update();
+      const targetStep = stepTowards(
+        [controls.target.x, controls.target.y, controls.target.z],
+        preset.target,
+        CAMERA_ALPHA,
+        CAMERA_EPS,
+      );
+      controls.target.set(targetStep.next[0], targetStep.next[1], targetStep.next[2]);
+      targetDone = targetStep.done;
+    }
+
+    if (posStep.done && targetDone) {
+      animatingRef.current = false;
     }
   });
 
@@ -65,6 +101,8 @@ function CameraRig({
 export interface TableProps {
   /** Фишки/маркеры и прочие 3D-дополнения поверх стола (следующие задачи). */
   children?: ReactNode;
+  /** HTML HUD — рендерится вне `Canvas`, абсолютно поверх сцены. */
+  hud?: ReactNode;
 }
 
 /**
@@ -72,18 +110,25 @@ export interface TableProps {
  * (`Board`), тёплый верхний свет с тенями. `OrbitControls` ограничены по
  * дистанции и углу наклона; цель панорамирования зажата в пределах стола.
  * Клавиша `T` — вид сверху, `R` — вернуть стандартный вид (см.
- * `src/table/cameraPresets.ts`).
+ * `src/table/cameraPresets.ts`); анимация запускается один раз на
+ * нажатие и сама останавливается (`cameraMotion.ts`).
  */
-export function Table({ children }: TableProps): JSX.Element {
+export function Table({ children, hud }: TableProps): JSX.Element {
   const controlsRef = useRef<OrbitControlsHandle>(null);
   const presetRef = useRef<CameraPreset>(DEFAULT_CAMERA_PRESET);
+  const animatingRef = useRef(false);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
+      if (isFromEditableTarget(event.target) || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
       if (event.key === 't' || event.key === 'T') {
         presetRef.current = TOP_CAMERA_PRESET;
+        animatingRef.current = true;
       } else if (event.key === 'r' || event.key === 'R') {
         presetRef.current = DEFAULT_CAMERA_PRESET;
+        animatingRef.current = true;
       }
     }
     window.addEventListener('keydown', onKeyDown);
@@ -127,16 +172,18 @@ export function Table({ children }: TableProps): JSX.Element {
         <OrbitControls
           ref={controlsRef}
           target={DEFAULT_CAMERA_PRESET.target}
-          minPolarAngle={0.2}
+          minPolarAngle={0}
           maxPolarAngle={1.2}
           minDistance={5}
           maxDistance={16}
           onChange={handleControlsChange}
         />
-        <CameraRig controlsRef={controlsRef} presetRef={presetRef} />
+        <CameraRig controlsRef={controlsRef} presetRef={presetRef} animatingRef={animatingRef} />
 
         {children}
       </Canvas>
+
+      {hud && <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>{hud}</div>}
     </div>
   );
 }
