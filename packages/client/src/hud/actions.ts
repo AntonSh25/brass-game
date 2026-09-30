@@ -9,6 +9,8 @@ import {
   locationOf,
   tileDef,
   type Action,
+  type Card,
+  type CardId,
   type CoalSource,
   type IronSource,
   type LinkId,
@@ -16,7 +18,7 @@ import {
   type PlayerView,
   type SlotId,
 } from '@brass/engine';
-import { romanNumeral } from './format';
+import { cardLabel, romanNumeral } from './format';
 
 // Панель действий (Task 6): чистая логика группировки/описания ходов из
 // `legalActions`, вынесена из `ActionPanel.tsx`, чтобы покрыть тестами без
@@ -120,6 +122,39 @@ function ironMarketCost(view: PlayerView, sources: IronSource[]): number {
   return total;
 }
 
+/**
+ * Карта из своей же руки по id (единственная рука, видная во `view` — см.
+ * `viewFor`/`PlayerView`: чужие `hand` всегда `null`, `me` знает свою руку
+ * ровно потому, что действие построено из его же `legalActions`).
+ */
+function findOwnCard(view: PlayerView, cardId: CardId): Card | undefined {
+  const me = view.players.find((p) => p.id === view.me);
+  return me?.hand?.find((c) => c.id === cardId);
+}
+
+/**
+ * Суффикс «— карта «<название>»» — без него варианты одного типа,
+ * сыгранные разными картами руки на одну и ту же цель (например, два
+ * разных `pass`/`loan`, по одному на каждую карту руки), в панели
+ * показывают ОДИНАКОВЫЙ текст и неотличимы для игрока (Review fix round 1,
+ * finding 1). Карта должна быть в своей руке для легального действия —
+ * отсутствие (не должно случаться) просто опускает суффикс, а не ломает
+ * описание.
+ */
+function playedCardSuffix(view: PlayerView, cardId: CardId): string {
+  const card = findOwnCard(view, cardId);
+  return card ? ` — карта «${cardLabel(card)}»` : '';
+}
+
+/** Аналог playedCardSuffix для `scout` (3 карты сбрасываются одним действием). */
+function playedCardsSuffix(view: PlayerView, cardIds: readonly CardId[]): string {
+  const labels = cardIds
+    .map((id) => findOwnCard(view, id))
+    .filter((c): c is Card => c !== undefined)
+    .map((c) => `«${cardLabel(c)}»`);
+  return labels.length > 0 ? ` — карты ${labels.join(', ')}` : '';
+}
+
 /** Русское описание действия без сырых латинских id — используется и как `label` варианта в меню, и отдельно (подтверждение хода). */
 export function describeAction(action: Action, view: PlayerView): string {
   switch (action.type) {
@@ -128,9 +163,10 @@ export function describeAction(action: Action, view: PlayerView): string {
       const location = locationName(action.slot);
       const me = view.players.find((p) => p.id === view.me);
       const level = me?.matStack[action.industry]?.[0];
+      const cardSuffix = playedCardSuffix(view, action.card);
       if (level === undefined) {
         // Не должно случаться для по-настоящему легального действия — запасной вариант без цены.
-        return `Построить «${industryName}» в «${location}»`;
+        return `Построить «${industryName}» в «${location}»${cardSuffix}`;
       }
       const def = tileDef(action.industry, level);
       const coal = coalMarketCost(view, action.coal);
@@ -140,7 +176,7 @@ export function describeAction(action: Action, view: PlayerView): string {
       if (action.coal.some((s) => s.kind === 'market')) notes.push('уголь с рынка');
       if (action.iron.some((s) => s.kind === 'market')) notes.push('железо с рынка');
       const note = notes.length > 0 ? ` (${notes.join(', ')})` : '';
-      return `Построить «${industryName}» (${romanNumeral(level)}) в «${location}» за £${total}${note}`;
+      return `Построить «${industryName}» (${romanNumeral(level)}) в «${location}» за £${total}${note}${cardSuffix}`;
     }
 
     case 'network': {
@@ -148,15 +184,16 @@ export function describeAction(action: Action, view: PlayerView): string {
         const def = LINKS_BY_ID[id];
         return def ? `${nodeName(def.a)}—${nodeName(def.b)}` : id;
       });
+      const cardSuffix = playedCardSuffix(view, action.card);
       if (view.era === 'canal') {
-        return `Проложить канал ${names[0] ?? ''} за £3`;
+        return `Проложить канал ${names[0] ?? ''} за £3${cardSuffix}`;
       }
       const coal = coalMarketCost(view, action.coal);
       const total = (action.links.length === 1 ? 5 : 15) + coal;
       const note = action.coal.some((s) => s.kind === 'market') ? ' (уголь с рынка)' : '';
       return action.links.length === 1
-        ? `Проложить ж/д ${names[0] ?? ''} за £${total}${note}`
-        : `Проложить 2 ж/д (${names.join(', ')}) за £${total}${note}`;
+        ? `Проложить ж/д ${names[0] ?? ''} за £${total}${note}${cardSuffix}`
+        : `Проложить 2 ж/д (${names.join(', ')}) за £${total}${note}${cardSuffix}`;
     }
 
     case 'develop': {
@@ -164,7 +201,7 @@ export function describeAction(action: Action, view: PlayerView): string {
       const iron = ironMarketCost(view, action.iron);
       const note = action.iron.some((s) => s.kind === 'market') ? ' (железо с рынка)' : '';
       const costPart = iron > 0 ? ` за £${iron}${note}` : '';
-      return `Модернизировать: ${names}${costPart}`;
+      return `Модернизировать: ${names}${costPart}${playedCardSuffix(view, action.card)}`;
     }
 
     case 'sell': {
@@ -176,17 +213,20 @@ export function describeAction(action: Action, view: PlayerView): string {
         const note = sale.beer.some((b) => b.kind === 'merchant') ? ' (+пиво у торговца)' : '';
         return `Продать «${industryName}» в «${merchantName}»${note}`;
       });
-      return parts.length > 0 ? `Продать: ${parts.join('; ')}` : 'Продать';
+      const sellCardSuffix = playedCardSuffix(view, action.card);
+      return parts.length > 0
+        ? `Продать: ${parts.join('; ')}${sellCardSuffix}`
+        : `Продать${sellCardSuffix}`;
     }
 
     case 'loan':
-      return 'Взять заём: +£30 (доход −3 шага по шкале)';
+      return `Взять заём: +£30 (доход −3 шага по шкале)${playedCardSuffix(view, action.card)}`;
 
     case 'scout':
-      return 'Разведка: сбросить 3 карты, взять джокер-локацию и джокер-отрасль';
+      return `Разведка: сбросить 3 карты, взять джокер-локацию и джокер-отрасль${playedCardsSuffix(view, action.cards)}`;
 
     case 'pass':
-      return 'Пас (сбросить карту без действия)';
+      return `Пас (сбросить карту без действия)${playedCardSuffix(view, action.card)}`;
 
     default: {
       const _exhaustive: never = action;
@@ -227,6 +267,10 @@ function actionTarget(action: Action): ActionTarget | undefined {
     case 'network':
       return { links: action.links };
     case 'sell':
+      // NOTE: only sales[0] is highlighted — legalActions (see
+      // packages/engine/src/legal.ts sellCandidates) only ever emits
+      // single-sale `sell` actions today, so this is exhaustive; would need
+      // to highlight every sale's slot if that ever changes.
       return action.sales[0] ? { slot: action.sales[0].slot } : undefined;
     default:
       return undefined;

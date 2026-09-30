@@ -87,6 +87,14 @@ export function ActionPanel({
     onHighlight(null);
   }
 
+  // Review fix round 1, finding 2: «Отмена» left the hover highlight lit
+  // (from the option that opened the confirm) even though nothing is
+  // selected anymore — clear it along with `pending`.
+  function cancelPending(): void {
+    setPending(null);
+    onHighlight(null);
+  }
+
   if (view.phase === 'finished') {
     const ranking = rankPlayers(view);
     return (
@@ -160,7 +168,7 @@ export function ActionPanel({
           <p>Сделать ход: {pending.label}?</p>
           <div className="action-confirm-buttons">
             <button onClick={confirm}>Да</button>
-            <button onClick={() => setPending(null)}>Отмена</button>
+            <button onClick={cancelPending}>Отмена</button>
           </div>
         </div>
       )}

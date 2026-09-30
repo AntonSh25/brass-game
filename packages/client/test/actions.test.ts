@@ -1,6 +1,7 @@
 import { createGame, legalActions, viewFor } from '@brass/engine';
 import type { Action, GameState, PlayerView } from '@brass/engine';
 import { describe, expect, test } from 'vitest';
+import { cardLabel } from '../src/hud/format';
 import { describeAction, groupActions, rankPlayers } from '../src/hud/actions';
 
 // Слова, которые НЕ должны встречаться в русском описании действия «как
@@ -171,6 +172,62 @@ describe('describeAction', () => {
     const label = describeAction(action, view);
     expect(label.length).toBeGreaterThan(0);
     expect(label).toMatch(/[а-яё]/i);
+  });
+
+  // Review fix round 1, finding 1: pass/loan have exactly one candidate per
+  // card in hand (see legalActions), so without the played-card suffix two
+  // different options in the same group render identical text.
+  test('pass: варианты для разных карт руки дают разные подписи', () => {
+    const { view, me } = freshView();
+    const hand = view.players.find((p) => p.id === me)!.hand!;
+    expect(hand.length).toBeGreaterThanOrEqual(2);
+    const labelA = describeAction({ type: 'pass', card: hand[0]!.id }, view);
+    const labelB = describeAction({ type: 'pass', card: hand[1]!.id }, view);
+    expect(labelA).not.toBe(labelB);
+    expect(labelA).toContain(cardLabel(hand[0]!));
+    expect(labelB).toContain(cardLabel(hand[1]!));
+  });
+
+  test('loan: варианты для разных карт руки дают разные подписи', () => {
+    const { view, me } = freshView();
+    const hand = view.players.find((p) => p.id === me)!.hand!;
+    expect(hand.length).toBeGreaterThanOrEqual(2);
+    const labelA = describeAction({ type: 'loan', card: hand[0]!.id }, view);
+    const labelB = describeAction({ type: 'loan', card: hand[1]!.id }, view);
+    expect(labelA).not.toBe(labelB);
+    expect(labelA).toContain(cardLabel(hand[0]!));
+    expect(labelB).toContain(cardLabel(hand[1]!));
+  });
+
+  test('scout: подпись содержит названия всех 3 сброшенных карт', () => {
+    const { view, me } = freshView();
+    const hand = view.players.find((p) => p.id === me)!.hand!;
+    const action: Action = { type: 'scout', cards: [hand[0]!.id, hand[1]!.id, hand[2]!.id] };
+    const label = describeAction(action, view);
+    expect(label).toContain(cardLabel(hand[0]!));
+    expect(label).toContain(cardLabel(hand[1]!));
+    expect(label).toContain(cardLabel(hand[2]!));
+  });
+
+  test('groupActions: pass содержит по одному варианту на каждую карту руки, каждый — со своей картой в подписи', () => {
+    const { view, me } = freshView();
+    const actions = legalActions(view as unknown as GameState, me);
+    const menu = groupActions(actions, view);
+    const passGroup = menu.find((g) => g.type === 'pass')!;
+    const hand = view.players.find((p) => p.id === me)!.hand!;
+    // Все ключи и целевые Action['card'] варианты уникальны (см. базовый тест
+    // groupActions выше) — здесь дополнительно проверяем, что подпись КАЖДОГО
+    // варианта содержит название именно ЕГО карты. Метки двух вариантов могут
+    // при этом случайно совпадать текстуально, если в руке оказались две
+    // физически разные, но одноимённые карты (например, две карты одной и той
+    // же локации/пары отраслей) — это не баг: такие карты неотличимы и в
+    // реальной игре.
+    expect(passGroup.options).toHaveLength(hand.length);
+    for (const option of passGroup.options) {
+      const action = option.action as Extract<Action, { type: 'pass' }>;
+      const card = hand.find((c) => c.id === action.card)!;
+      expect(option.label).toContain(cardLabel(card));
+    }
   });
 });
 
