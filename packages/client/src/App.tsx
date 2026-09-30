@@ -83,6 +83,9 @@ export default function App(): JSX.Element {
       view={conn.view}
       seats={conn.seats}
       highlight={highlight}
+      presence={conn.presence}
+      me={conn.me}
+      send={conn.send}
       hud={
         <GameHud view={conn.view} conn={conn} highlight={highlight} onHighlight={setHighlight} />
       }

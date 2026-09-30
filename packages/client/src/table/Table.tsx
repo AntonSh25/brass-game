@@ -1,18 +1,23 @@
 import { OrbitControls } from '@react-three/drei';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import {
   Suspense,
   useEffect,
+  useMemo,
   useRef,
   type ElementRef,
   type MutableRefObject,
   type ReactNode,
 } from 'react';
 import type { PlayerView } from '@brass/engine';
-import type { SeatInfo } from '@brass/server/src/protocol';
+import type { ClientMsg, SeatInfo } from '@brass/server/src/protocol';
+import type { PresenceEntry } from '../net/reducer';
+import { throttle } from '../net/throttle';
 import { Board, type Highlight } from './Board';
 import { stepTowards } from './cameraMotion';
 import { DEFAULT_CAMERA_PRESET, TOP_CAMERA_PRESET, type CameraPreset } from './cameraPresets';
+import { Cursors } from './Cursors';
+import { hoverTarget } from './hover';
 
 /** Инстанс `OrbitControls` (`three-stdlib`), выведенный из самого компонента,
  * чтобы не заводить прямую зависимость на `three-stdlib`. */
@@ -28,6 +33,9 @@ const PAN_LIMIT = TABLE_SIZE / 2 - 2;
 const CAMERA_ALPHA = 0.12;
 /** Порог (в мировых единицах), при котором анимация камеры считается завершённой. */
 const CAMERA_EPS = 0.01;
+
+/** Не чаще 20 сообщений `presence` в секунду (см. task-7-brief.md, Step 1). */
+const PRESENCE_THROTTLE_MS = 50;
 
 function clampPan(value: number): number {
   return Math.min(PAN_LIMIT, Math.max(-PAN_LIMIT, value));
@@ -111,6 +119,12 @@ export interface TableProps {
   seats?: SeatInfo[];
   /** Цель наведённого варианта хода из панели действий (Task 6) — передаётся в `Board`. */
   highlight?: Highlight | null;
+  /** Присутствие игроков (Task 7): курсор/наведение каждого — `ConnState.presence`. */
+  presence?: Record<string, PresenceEntry>;
+  /** `id` текущего игрока — свой курсор не рисуем (`Cursors`). */
+  me?: string;
+  /** Отправка сообщений на сервер — используется, чтобы слать `presence` при движении курсора по столу. */
+  send?: (msg: ClientMsg) => void;
 }
 
 /**
@@ -120,11 +134,41 @@ export interface TableProps {
  * Клавиша `T` — вид сверху, `R` — вернуть стандартный вид (см.
  * `src/table/cameraPresets.ts`); анимация запускается один раз на
  * нажатие и сама останавливается (`cameraMotion.ts`).
+ *
+ * Присутствие (Task 7): невидимая плоскость 30×30 на y=0 поверх стола ловит
+ * `onPointerMove`/`onPointerLeave` (без `stopPropagation` и без захвата
+ * указателя — чтобы не мешать `OrbitControls`, которые слушают те же
+ * нативные DOM-события на канвасе напрямую) и шлёт `{t:'presence', pointer,
+ * hover}` через троттлинг `throttle()` (не чаще раза в `PRESENCE_THROTTLE_MS`
+ * мс, с гарантированным финальным вызовом — последняя позиция всегда
+ * доходит). `hover` вычисляет чистая `hoverTarget()`. Курсоры/наведение
+ * соперников рисует `Cursors`.
  */
-export function Table({ children, hud, view, seats, highlight }: TableProps): JSX.Element {
+export function Table({ children, hud, view, seats, highlight, presence, me, send }: TableProps): JSX.Element {
   const controlsRef = useRef<OrbitControlsHandle>(null);
   const presetRef = useRef<CameraPreset>(DEFAULT_CAMERA_PRESET);
   const animatingRef = useRef(false);
+
+  const sendRef = useRef(send);
+  sendRef.current = send;
+
+  const sendPresence = useMemo(
+    () =>
+      throttle((pointer: [number, number, number] | null, hover: string | null) => {
+        const msg: ClientMsg = { t: 'presence', pointer, hover };
+        sendRef.current?.(msg);
+      }, PRESENCE_THROTTLE_MS),
+    [],
+  );
+
+  function handlePointerMove(event: ThreeEvent<PointerEvent>): void {
+    const point: [number, number, number] = [event.point.x, 0, event.point.z];
+    sendPresence(point, hoverTarget(point));
+  }
+
+  function handlePointerLeave(): void {
+    sendPresence(null, null);
+  }
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
@@ -176,6 +220,20 @@ export function Table({ children, hud, view, seats, highlight }: TableProps): JS
         <Suspense fallback={null}>
           <Board view={view} seats={seats} highlight={highlight} />
         </Suspense>
+
+        {presence && seats && <Cursors presence={presence} seats={seats} me={me} />}
+
+        {/* Невидимая плоскость-ловец указателя для presence (Task 7) — см. doc-комментарий
+            над `Table`. Не вызывает stopPropagation/setPointerCapture, поэтому не мешает
+            OrbitControls (у которых свои нативные обработчики на канвасе). */}
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          onPointerMove={handlePointerMove}
+          onPointerLeave={handlePointerLeave}
+        >
+          <planeGeometry args={[TABLE_SIZE, TABLE_SIZE]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
 
         <OrbitControls
           ref={controlsRef}

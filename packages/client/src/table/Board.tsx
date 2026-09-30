@@ -69,7 +69,7 @@ const HIGHLIGHT_PULSE_AMPLITUDE = 0.35;
  * по ref — без аллокаций на каждый кадр, см. constraints.md/task-6-brief.md
  * "no per-frame allocations").
  */
-function HighlightSlot({ slot, color }: { slot: SlotId; color: string }): JSX.Element | null {
+export function HighlightSlot({ slot, color }: { slot: SlotId; color: string }): JSX.Element | null {
   const materialRef = useRef<MeshStandardMaterial>(null);
   useFrame(({ clock }) => {
     const mat = materialRef.current;
@@ -103,7 +103,7 @@ function HighlightSlot({ slot, color }: { slot: SlotId; color: string }): JSX.El
 }
 
 /** Полупрозрачная плашка-призрак над связью-целью хода — тот же пульс эмиссии, что и HighlightSlot. */
-function HighlightLink({ link, color }: { link: LinkId; color: string }): JSX.Element | null {
+export function HighlightLink({ link, color }: { link: LinkId; color: string }): JSX.Element | null {
   const materialRef = useRef<MeshStandardMaterial>(null);
   useFrame(({ clock }) => {
     const mat = materialRef.current;
