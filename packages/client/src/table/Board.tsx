@@ -176,7 +176,15 @@ export const Board = memo(function Board({ view, seats = EMPTY_SEATS, highlight 
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, BOARD_Y, 0]} receiveShadow>
         <planeGeometry args={[BOARD_SIZE, BOARD_SIZE]} />
-        <meshStandardMaterial map={texture} roughness={0.9} />
+        {/* Поле частично «светится» собственной текстурой, чтобы карта читалась
+            независимо от лампы; лампа добавляет тёплый блик и тени фишек. */}
+        <meshStandardMaterial
+          map={texture}
+          emissiveMap={texture}
+          emissive="#ffffff"
+          emissiveIntensity={0.55}
+          roughness={0.9}
+        />
       </mesh>
 
       {view && (

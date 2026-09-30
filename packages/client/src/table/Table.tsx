@@ -199,13 +199,14 @@ export function Table({ children, hud, view, seats, highlight, presence, me, sen
   return (
     <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
       <Canvas shadows camera={{ position: DEFAULT_CAMERA_PRESET.position, fov: 45 }}>
-        <ambientLight intensity={0.25} />
-        <hemisphereLight args={['#fff3d6', '#241a10', 0.3]} />
+        <ambientLight intensity={0.8} />
+        <hemisphereLight args={['#fff3d6', '#3a2a18', 0.8]} />
         <spotLight
           position={[0, 12, 4]}
           angle={0.6}
           penumbra={0.5}
-          intensity={1.4}
+          intensity={60}
+          decay={1.5}
           color="#ffd9a0"
           castShadow
           shadow-mapSize-width={2048}
