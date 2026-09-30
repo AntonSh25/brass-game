@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "concurrently -n server,client \"pnpm --filter @brass/server dev\" \"pnpm --filter @brass/client dev\"",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm --filter @brass/client build"
   },
   "devDependencies": {
     "concurrently": "^9.0.1",
