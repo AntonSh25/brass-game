@@ -10,7 +10,7 @@ import {
 } from 'react';
 import type { PlayerView } from '@brass/engine';
 import type { SeatInfo } from '@brass/server/src/protocol';
-import { Board } from './Board';
+import { Board, type Highlight } from './Board';
 import { stepTowards } from './cameraMotion';
 import { DEFAULT_CAMERA_PRESET, TOP_CAMERA_PRESET, type CameraPreset } from './cameraPresets';
 
@@ -109,6 +109,8 @@ export interface TableProps {
   view?: PlayerView;
   /** Цвета/имена игроков за столом — для раскраски фишек по владельцу. */
   seats?: SeatInfo[];
+  /** Цель наведённого варианта хода из панели действий (Task 6) — передаётся в `Board`. */
+  highlight?: Highlight | null;
 }
 
 /**
@@ -119,7 +121,7 @@ export interface TableProps {
  * `src/table/cameraPresets.ts`); анимация запускается один раз на
  * нажатие и сама останавливается (`cameraMotion.ts`).
  */
-export function Table({ children, hud, view, seats }: TableProps): JSX.Element {
+export function Table({ children, hud, view, seats, highlight }: TableProps): JSX.Element {
   const controlsRef = useRef<OrbitControlsHandle>(null);
   const presetRef = useRef<CameraPreset>(DEFAULT_CAMERA_PRESET);
   const animatingRef = useRef(false);
@@ -172,7 +174,7 @@ export function Table({ children, hud, view, seats }: TableProps): JSX.Element {
         </mesh>
 
         <Suspense fallback={null}>
-          <Board view={view} seats={seats} />
+          <Board view={view} seats={seats} highlight={highlight} />
         </Suspense>
 
         <OrbitControls

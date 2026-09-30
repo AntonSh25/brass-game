@@ -1,10 +1,11 @@
 import { useTexture } from '@react-three/drei';
-import { useThree } from '@react-three/fiber';
-import { useEffect } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useRef } from 'react';
 import { SRGBColorSpace } from 'three';
-import type { MerchantId, PlayerId, PlayerView } from '@brass/engine';
+import type { MeshStandardMaterial } from 'three';
+import type { LinkId, MerchantId, PlayerId, PlayerView, SlotId } from '@brass/engine';
 import type { SeatInfo } from '@brass/server/src/protocol';
-import { merchantPos } from '../layout/layout';
+import { linkPos, merchantPos, slotPos } from '../layout/layout';
 import { PLAYER_COLOR_HEX } from '../theme/colors';
 import { LinkPiece, ResourceStack, TilePiece } from './pieces';
 
@@ -45,14 +46,108 @@ function colorFor(seats: SeatInfo[], playerId: PlayerId): string {
   return seat ? PLAYER_COLOR_HEX[seat.color] : FALLBACK_COLOR;
 }
 
+/**
+ * Цель подсветки варианта хода (Task 6, `ActionPanel`/`hud/actions.ts`
+ * `ActionTarget`) — наведение на вариант в панели действий поднимает эту
+ * цель сюда через `App.tsx`, чтобы игрок видел, куда лёг бы жетон/связь,
+ * ДО подтверждения хода. `slot` — светящаяся рамка над клеткой; `links` —
+ * полупрозрачные плашки-призраки над связями (может быть 1 или 2 для
+ * второй ж/д связи).
+ */
+export interface Highlight {
+  slot?: SlotId;
+  links?: LinkId[];
+}
+
+const HIGHLIGHT_PULSE_SPEED = 3;
+const HIGHLIGHT_PULSE_BASE = 0.55;
+const HIGHLIGHT_PULSE_AMPLITUDE = 0.35;
+
+/**
+ * Светящаяся рамка над клеткой-целью хода: тонкое кольцо чуть выше жетона,
+ * пульсирующее эмиссией через `useFrame` (мутирует уже созданный материал
+ * по ref — без аллокаций на каждый кадр, см. constraints.md/task-6-brief.md
+ * "no per-frame allocations").
+ */
+function HighlightSlot({ slot, color }: { slot: SlotId; color: string }): JSX.Element | null {
+  const materialRef = useRef<MeshStandardMaterial>(null);
+  useFrame(({ clock }) => {
+    const mat = materialRef.current;
+    if (!mat) return;
+    mat.emissiveIntensity =
+      HIGHLIGHT_PULSE_BASE +
+      Math.sin(clock.elapsedTime * HIGHLIGHT_PULSE_SPEED) * HIGHLIGHT_PULSE_AMPLITUDE;
+  });
+
+  let pos: [number, number, number];
+  try {
+    pos = slotPos(slot);
+  } catch {
+    return null;
+  }
+
+  return (
+    <mesh position={[pos[0], pos[1] + 0.09, pos[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[0.24, 0.3, 32]} />
+      <meshStandardMaterial
+        ref={materialRef}
+        color={color}
+        emissive={color}
+        emissiveIntensity={HIGHLIGHT_PULSE_BASE}
+        transparent
+        opacity={0.95}
+        side={2}
+      />
+    </mesh>
+  );
+}
+
+/** Полупрозрачная плашка-призрак над связью-целью хода — тот же пульс эмиссии, что и HighlightSlot. */
+function HighlightLink({ link, color }: { link: LinkId; color: string }): JSX.Element | null {
+  const materialRef = useRef<MeshStandardMaterial>(null);
+  useFrame(({ clock }) => {
+    const mat = materialRef.current;
+    if (!mat) return;
+    mat.emissiveIntensity =
+      HIGHLIGHT_PULSE_BASE +
+      Math.sin(clock.elapsedTime * HIGHLIGHT_PULSE_SPEED) * HIGHLIGHT_PULSE_AMPLITUDE;
+  });
+
+  let pos: [number, number, number];
+  let angle: number;
+  try {
+    ({ pos, angle } = linkPos(link));
+  } catch {
+    return null;
+  }
+
+  return (
+    <group position={pos} rotation={[0, angle, 0]}>
+      <mesh position={[0, 0.09, 0]}>
+        <boxGeometry args={[0.62, 0.03, 0.22]} />
+        <meshStandardMaterial
+          ref={materialRef}
+          color={color}
+          emissive={color}
+          emissiveIntensity={HIGHLIGHT_PULSE_BASE}
+          transparent
+          opacity={0.65}
+        />
+      </mesh>
+    </group>
+  );
+}
+
 export interface BoardProps {
   /** Состояние партии (со стороны текущего игрока) — жетоны, связи, торговцы. Без него доска рисуется пустой (лобби/калибратор). */
   view?: PlayerView;
   /** Цвета/имена игроков за столом — нужны, чтобы раскрасить жетоны/связи владельцем. */
   seats?: SeatInfo[];
+  /** Цель наведённого варианта хода из панели действий (Task 6) — см. `Highlight`. */
+  highlight?: Highlight | null;
 }
 
-export function Board({ view, seats = [] }: BoardProps): JSX.Element {
+export function Board({ view, seats = [], highlight }: BoardProps): JSX.Element {
   const texture = useTexture('/board.webp');
   const gl = useThree((state) => state.gl);
 
@@ -98,6 +193,17 @@ export function Board({ view, seats = [] }: BoardProps): JSX.Element {
               );
             }),
           )}
+        </>
+      )}
+
+      {view && highlight && (
+        <>
+          {highlight.slot && (
+            <HighlightSlot slot={highlight.slot} color={colorFor(seats, view.me)} />
+          )}
+          {highlight.links?.map((link) => (
+            <HighlightLink key={link} link={link} color={colorFor(seats, view.me)} />
+          ))}
         </>
       )}
     </group>
