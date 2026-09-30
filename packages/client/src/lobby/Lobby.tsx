@@ -26,7 +26,11 @@ export function Lobby({ conn }: { conn: UseConnection }): JSX.Element {
     setToast(conn.error);
     const id = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(id);
-  }, [conn.error]);
+    // M1 (final-fix-brief.md): зависимость — errorSeq, не сам текст ошибки,
+    // иначе повторная ошибка с тем же текстом (Object.is-равная предыдущей)
+    // не перезапустила бы тост/таймер.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conn.errorSeq]);
 
   const inRoom = Boolean(conn.room);
 

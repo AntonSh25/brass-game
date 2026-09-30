@@ -1,6 +1,6 @@
 import { useTexture } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { SRGBColorSpace } from 'three';
 import type { MeshStandardMaterial } from 'three';
 import type { LinkId, MerchantId, PlayerId, PlayerView, SlotId } from '@brass/engine';
@@ -147,7 +147,18 @@ export interface BoardProps {
   highlight?: Highlight | null;
 }
 
-export function Board({ view, seats = [], highlight }: BoardProps): JSX.Element {
+/** Стабильная пустая ссылка на случай отсутствующего `seats` — свежий `[]` на
+ * каждый рендер сломал бы memo ниже (I4, final-fix-brief.md). */
+const EMPTY_SEATS: SeatInfo[] = [];
+
+/**
+ * `React.memo` (I4): `Board` рендерится внутри R3F `Canvas` и пересобирает
+ * геометрию/материалы жетонов на каждый вызов — оборачиваем, чтобы он не
+ * перерисовывался на изменения, не касающиеся его собственных пропов (см.
+ * `Table.tsx`/`App.tsx`: `view`/`seats`/`highlight` передаются как стабильные
+ * ссылки, меняющиеся только когда реально меняются).
+ */
+export const Board = memo(function Board({ view, seats = EMPTY_SEATS, highlight }: BoardProps): JSX.Element {
   const texture = useTexture('/board.webp');
   const gl = useThree((state) => state.gl);
 
@@ -208,4 +219,4 @@ export function Board({ view, seats = [], highlight }: BoardProps): JSX.Element 
       )}
     </group>
   );
-}
+});

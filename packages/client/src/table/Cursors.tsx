@@ -1,9 +1,9 @@
 import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
-import { useRef } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
 import type { Group } from 'three';
 import type { SeatInfo } from '@brass/server/src/protocol';
-import type { PresenceEntry } from '../net/reducer';
+import type { PresenceStore } from '../net/presenceStore';
 import { PLAYER_COLOR_HEX } from '../theme/colors';
 import { HighlightLink, HighlightSlot } from './Board';
 import { isLinkId, isSlotId } from './hover';
@@ -48,7 +48,14 @@ function OpponentCursor({ name, color, target }: OpponentCursorProps): JSX.Eleme
         <sphereGeometry args={[0.11, 16, 16]} />
         <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.9} roughness={0.3} />
       </mesh>
-      <pointLight color={color} intensity={0.7} distance={1.6} decay={2} />
+      {/* Мягкий ореол на столе под курсором вместо pointLight (I5, final-fix-brief.md):
+          точечный свет на каждый курсор соперника ощутимо нагружал сцену при
+          нескольких одновременных курсорах — заменён плоским полупрозрачным
+          диском с тем же цветом, без затрат на дополнительный источник света. */}
+      <mesh position={[0, -CURSOR_Y + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.26, 24]} />
+        <meshBasicMaterial color={color} transparent opacity={0.35} depthWrite={false} />
+      </mesh>
       <mesh position={[0, -CURSOR_Y / 2, 0]}>
         <cylinderGeometry args={[0.005, 0.005, CURSOR_Y, 6]} />
         <meshBasicMaterial color={color} transparent opacity={0.55} />
@@ -83,8 +90,10 @@ function OpponentHover({ hover, color }: { hover: string; color: string }): JSX.
 }
 
 export interface CursorsProps {
-  /** `presence` из `ConnState` (Task 7 — клиент шлёт/получает `{t:'presence', pointer, hover}`). */
-  presence: Record<string, PresenceEntry>;
+  /** Хранилище присутствия (I4) — `ConnState` больше не держит `presence`
+   * напрямую именно затем, чтобы читать его тут, через `useSyncExternalStore`,
+   * и НИГДЕ БОЛЬШЕ: только этот компонент ре-рендерится на курсор соперника. */
+  presence: PresenceStore;
   seats: SeatInfo[];
   /** `id` текущего игрока — его собственный курсор не рисуем. */
   me?: string;
@@ -96,11 +105,13 @@ export interface CursorsProps {
  * `pointer` — `null` (игрок увёл курсор с поля/вкладки неактивна).
  */
 export function Cursors({ presence, seats, me }: CursorsProps): JSX.Element {
+  const presenceMap = useSyncExternalStore(presence.subscribe, presence.getSnapshot);
+
   return (
     <>
       {seats.map((seat) => {
         if (seat.id === me || !seat.connected) return null;
-        const entry = presence[seat.id];
+        const entry = presenceMap[seat.id];
         if (!entry || !entry.pointer) return null;
         const color = PLAYER_COLOR_HEX[seat.color];
         return (

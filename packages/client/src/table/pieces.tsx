@@ -89,8 +89,19 @@ export interface TilePieceProps {
  * Перевёрнутый (`flipped`) жетон — тёмная сторона на золотой окантовке,
  * без надписи и ресурсов (к моменту переворота ресурсов на жетоне не остаётся).
  */
-export function TilePiece({ slot, tile, color }: TilePieceProps): JSX.Element {
-  const pos = slotPos(slot);
+export function TilePiece({ slot, tile, color }: TilePieceProps): JSX.Element | null {
+  // I6 (final-fix-brief.md): `slotPos` бросает исключение, если для `slot`
+  // нет координат в разметке поля (см. layout.ts `requireEntry`) — раньше
+  // это падало прямо в рендер и валило всё дерево `Board`/`Table` (спасал бы
+  // только ErrorBoundary целиком поверх стола). Пропускаем ЭТОТ жетон и
+  // логируем — остальное поле продолжает рисоваться.
+  let pos: [number, number, number];
+  try {
+    pos = slotPos(slot);
+  } catch (err) {
+    console.warn(`TilePiece: нет координат слота «${slot}» в разметке поля`, err);
+    return null;
+  }
   const resourceKind = resourceKindFor(tile.industry);
 
   // Перевёрнутый жетон приподнят на золотой «окантовке» — более широкой и
@@ -168,8 +179,17 @@ const RAIL_STRIPE_COLOR = '#2a2a2a';
  * Жетон связи: плашка цвета владельца, повёрнутая по направлению связи, с
  * полосой-эпохой сверху (синяя — канал, тёмная «шпальная» — ж/д).
  */
-export function LinkPiece({ link, color, era }: LinkPieceProps): JSX.Element {
-  const { pos, angle } = linkPos(link);
+export function LinkPiece({ link, color, era }: LinkPieceProps): JSX.Element | null {
+  // I6: тот же guard, что и в TilePiece выше — не рушить рендер всей доски
+  // из-за одной отсутствующей записи в разметке.
+  let pos: [number, number, number];
+  let angle: number;
+  try {
+    ({ pos, angle } = linkPos(link));
+  } catch (err) {
+    console.warn(`LinkPiece: нет координат связи «${link}» в разметке поля`, err);
+    return null;
+  }
   const stripeColor = era === 'canal' ? CANAL_STRIPE_COLOR : RAIL_STRIPE_COLOR;
 
   return (

@@ -11,7 +11,7 @@ import {
 } from 'react';
 import type { PlayerView } from '@brass/engine';
 import type { ClientMsg, SeatInfo } from '@brass/server/src/protocol';
-import type { PresenceEntry } from '../net/reducer';
+import type { PresenceStore } from '../net/presenceStore';
 import { throttle } from '../net/throttle';
 import { Board, type Highlight } from './Board';
 import { stepTowards } from './cameraMotion';
@@ -119,8 +119,8 @@ export interface TableProps {
   seats?: SeatInfo[];
   /** Цель наведённого варианта хода из панели действий (Task 6) — передаётся в `Board`. */
   highlight?: Highlight | null;
-  /** Присутствие игроков (Task 7): курсор/наведение каждого — `ConnState.presence`. */
-  presence?: Record<string, PresenceEntry>;
+  /** Присутствие игроков (Task 7): курсор/наведение каждого — отдельное хранилище (I4, presenceStore.ts). */
+  presence?: PresenceStore;
   /** `id` текущего игрока — свой курсор не рисуем (`Cursors`). */
   me?: string;
   /** Отправка сообщений на сервер — используется, чтобы слать `presence` при движении курсора по столу. */

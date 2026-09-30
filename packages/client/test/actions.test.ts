@@ -2,7 +2,7 @@ import { createGame, legalActions, viewFor } from '@brass/engine';
 import type { Action, GameState, PlayerView } from '@brass/engine';
 import { describe, expect, test } from 'vitest';
 import { cardLabel } from '../src/hud/format';
-import { describeAction, groupActions, rankPlayers } from '../src/hud/actions';
+import { actionPanelTitle, describeAction, groupActions, rankPlayers } from '../src/hud/actions';
 
 // Слова, которые НЕ должны встречаться в русском описании действия «как
 // есть» — сырые латинские id отраслей/локаций/слотов (constraints.md:
@@ -228,6 +228,19 @@ describe('describeAction', () => {
       const card = hand.find((c) => c.id === action.card)!;
       expect(option.label).toContain(cardLabel(card));
     }
+  });
+});
+
+// M9 (final-fix-brief.md): панель действий показывает «Итог», когда партия
+// завершена — проверено на уровне чистой функции, без рендера ActionPanel
+// (см. её использование в ActionPanel.tsx: <h3>{actionPanelTitle(view.phase)}</h3>).
+describe('actionPanelTitle', () => {
+  test('«Итог», когда партия завершена', () => {
+    expect(actionPanelTitle('finished')).toBe('Итог');
+  });
+
+  test('«Действия» во время игры', () => {
+    expect(actionPanelTitle('playing')).toBe('Действия');
   });
 });
 

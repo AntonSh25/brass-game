@@ -319,6 +319,16 @@ export function groupActions(actions: Action[], view: PlayerView): ActionMenu {
  * дохода, при новом равенстве — по деньгам. Не переисчисляет реальный подсчёт
  * очков движка (era.ts `score`) — только порядок для отображения «Итог».
  */
+/**
+ * Заголовок панели действий (M9, final-fix-brief.md): «Итог» после
+ * завершения партии, иначе «Действия» — чистая функция, вынесенная именно
+ * затем, чтобы это правило было проверяемо юнит-тестом без рендеринга
+ * `ActionPanel` (см. test/actions.test.ts).
+ */
+export function actionPanelTitle(phase: PlayerView['phase']): string {
+  return phase === 'finished' ? 'Итог' : 'Действия';
+}
+
 export function rankPlayers(view: PlayerView): PlayerId[] {
   return [...view.players]
     .sort((a, b) => {

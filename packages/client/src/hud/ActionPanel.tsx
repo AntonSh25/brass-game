@@ -1,9 +1,9 @@
 import { legalActions } from '@brass/engine';
 import type { Action, GameState, PlayerId, PlayerView } from '@brass/engine';
 import type { ClientMsg, SeatInfo } from '@brass/server/src/protocol';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Highlight } from '../table/Board';
-import { groupActions, rankPlayers, type ActionOption } from './actions';
+import { actionPanelTitle, groupActions, rankPlayers, type ActionOption } from './actions';
 
 export interface ActionPanelProps {
   view: PlayerView;
@@ -11,6 +11,13 @@ export interface ActionPanelProps {
   send: (msg: ClientMsg) => void;
   /** Последняя ошибка сервера (`ConnState.error`) — показывается тостом, пока не истечёт таймер. */
   error?: string;
+  /** Счётчик `ConnState.errorSeq` (M1) — растёт на каждое `error`-сообщение,
+   * даже если `reason` дословно совпал с предыдущим; используется вместо
+   * самого `error` как зависимость эффекта тоста, чтобы повторная одинаковая
+   * ошибка тоже перезапускала таймер показа. */
+  errorSeq: number;
+  /** `status === 'open'` (I3) — пока нет связи с сервером, «Да» в подтверждении хода недоступна. */
+  connected: boolean;
   /** Поднимает цель наведённого варианта хода до `App`, откуда она идёт в `Table`/`Board` (см. Board.tsx `Highlight`). */
   onHighlight: (highlight: Highlight | null) => void;
 }
@@ -35,15 +42,25 @@ export function ActionPanel({
   seats,
   send,
   error,
+  errorSeq,
+  connected,
   onHighlight,
 }: ActionPanelProps): JSX.Element {
   const [toast, setToast] = useState<string | null>(null);
+
+  // M1: игнорируем ошибки, случившиеся ДО монтирования этой панели (например,
+  // тост из лобби, полученный ещё до старта партии) — иначе первый рендер
+  // после старта партии мог бы мгновенно показать устаревший тост.
+  const mountSeqRef = useRef(errorSeq);
   useEffect(() => {
-    if (!error) return;
+    if (!error || errorSeq <= mountSeqRef.current) return;
     setToast(error);
     const id = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(id);
-  }, [error]);
+    // Зависимость — именно errorSeq (не error): повторная ошибка с тем же
+    // текстом обязана заново показать тост и перезапустить таймер.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [errorSeq]);
 
   const currentPlayerId = view.turnOrder[view.turnIndex];
   const isMyTurn = view.phase === 'playing' && currentPlayerId === view.me;
@@ -99,7 +116,7 @@ export function ActionPanel({
     const ranking = rankPlayers(view);
     return (
       <div className="hud-panel hud-actions">
-        <h3>Итог</h3>
+        <h3>{actionPanelTitle(view.phase)}</h3>
         <ol className="action-ranking">
           {ranking.map((id, i) => (
             <li key={id}>
@@ -114,7 +131,7 @@ export function ActionPanel({
   if (!isMyTurn) {
     return (
       <div className="hud-panel hud-actions">
-        <h3>Действия</h3>
+        <h3>{actionPanelTitle(view.phase)}</h3>
         <p>Ходит {nameOf(currentPlayerId, seats)}…</p>
         {toast && <div className="toast">{toast}</div>}
       </div>
@@ -127,7 +144,7 @@ export function ActionPanel({
 
   return (
     <div className="hud-panel hud-actions">
-      <h3>Действия</h3>
+      <h3>{actionPanelTitle(view.phase)}</h3>
       <div className="action-tabs">
         {menu.map((g) => (
           <button
@@ -167,7 +184,9 @@ export function ActionPanel({
         <div className="action-confirm">
           <p>Сделать ход: {pending.label}?</p>
           <div className="action-confirm-buttons">
-            <button onClick={confirm}>Да</button>
+            <button onClick={confirm} disabled={!connected}>
+              Да
+            </button>
             <button onClick={cancelPending}>Отмена</button>
           </div>
         </div>
