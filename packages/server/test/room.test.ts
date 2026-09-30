@@ -107,3 +107,80 @@ test('resume(token) возвращает тот же id; неверный ток
   expect(r.resume(a.token)).toBe(a.id);
   expect(r.resume('несуществующий-токен')).toBeNull();
 });
+
+// M6 (final-fix-brief.md): имя обрезается и валидируется 1..24 символа.
+const CYRILLIC = /[Ѐ-ӿ]/;
+
+test('addPlayer: пустое/пробельное или слишком длинное имя — ошибка «Имя: от 1 до 24 символов»', () => {
+  const r = room();
+  expect(() => r.addPlayer('')).toThrow('Имя: от 1 до 24 символов');
+  expect(() => r.addPlayer('   ')).toThrow('Имя: от 1 до 24 символов');
+  expect(() => r.addPlayer('а'.repeat(25))).toThrow('Имя: от 1 до 24 символов');
+});
+
+test('addPlayer: сообщение об ошибке имени — на кириллице (M9)', () => {
+  const r = room();
+  try {
+    r.addPlayer('');
+    expect.unreachable();
+  } catch (err) {
+    expect(CYRILLIC.test((err as Error).message)).toBe(true);
+  }
+});
+
+test('addPlayer: имя обрезается пробелами по краям, 24 символа — граница ещё легальна', () => {
+  const r = room();
+  const a = r.addPlayer('  Алиса  ');
+  expect(r.seats()[0]!.name).toBe('Алиса');
+  const b = r.addPlayer('а'.repeat(24));
+  expect(r.seats()[1]!.name).toBe('а'.repeat(24));
+  expect(b.id).toBe('p1');
+});
+
+// M9 (final-fix-brief.md): за несколько ходов подряд ни одно сообщение,
+// которое "увидел" бы игрок B (его view после каждого хода + events каждого
+// хода), не содержит id карты, которая на момент окончания партии оказалась
+// в руке или в колоде A — обращаемся к внутреннему состоянию Room напрямую
+// (оно приватное в типах, но тест намеренно обходит это касанием `state`),
+// как и просит final-fix-brief.md («via the room's internal state accessible
+// in test»). `Room` не шлёт сеть сама — server.ts сериализует ответ ровно
+// через `JSON.stringify(msg)`, так что `JSON.stringify` тут — тот же самый
+// "сырой" формат, который реально уйдёт по сети.
+test('за несколько ходов ни одно сообщение для B не содержит id карт из итоговых руки/колоды A', () => {
+  const r = room();
+  const a = r.addPlayer('Алиса');
+  const b = r.addPlayer('Боб');
+  r.start(a.id);
+
+  const rawForB: string[] = [];
+
+  for (let i = 0; i < 8; i++) {
+    const state = r.viewFor(a.id)!;
+    if (state.phase === 'finished') break;
+    const currentId = state.turnOrder[state.turnIndex]!;
+    const currentHand = r.viewFor(currentId)!.players.find((p) => p.id === currentId)!.hand!;
+    const card = currentHand[0];
+    if (!card) break;
+    const result = r.handleAction(currentId, { type: 'pass', card: card.id });
+    expect(result.ok).toBe(true);
+    if (result.ok) rawForB.push(JSON.stringify(result.events));
+    rawForB.push(JSON.stringify(r.viewFor(b.id)));
+  }
+
+  const internal = (
+    r as unknown as {
+      state: { deck: { id: string }[]; players: { id: string; hand: { id: string }[] }[] };
+    }
+  ).state;
+  const secretIds = [
+    ...internal.players.find((p) => p.id === a.id)!.hand.map((c) => c.id),
+    ...internal.deck.map((c) => c.id),
+  ];
+
+  expect(secretIds.length).toBeGreaterThan(0);
+  for (const id of secretIds) {
+    for (const raw of rawForB) {
+      expect(raw.includes(`"${id}"`)).toBe(false);
+    }
+  }
+});

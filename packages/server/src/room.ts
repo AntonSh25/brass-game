@@ -39,11 +39,18 @@ export class Room {
     if (this.seats_.length >= 4) {
       throw new Error('Комната уже заполнена (максимум 4 игрока)');
     }
+    // M6 (final-fix-brief.md): имя обрезается по краям и должно уложиться в
+    // 1..24 символов — иначе пустые/пробельные или чрезмерно длинные имена
+    // ломают вёрстку лобби/HUD (Players.tsx, Log.tsx и т.п.).
+    const trimmed = name.trim();
+    if (trimmed.length < 1 || trimmed.length > 24) {
+      throw new Error('Имя: от 1 до 24 символов');
+    }
     const id = `p${this.seats_.length}`;
     const token = randomBytes(12).toString('hex');
     const usedColors = new Set(this.seats_.map((s) => s.color));
     const color = DEFAULT_COLORS.find((c) => !usedColors.has(c)) ?? 'red';
-    this.seats_.push({ id, name, token, color, connected: true });
+    this.seats_.push({ id, name: trimmed, token, color, connected: true });
     return { id, token };
   }
 
@@ -83,9 +90,18 @@ export class Room {
     if (!this.state) return { ok: false, reason: 'игра ещё не началась' };
     const check = validate(this.state, id, action);
     if (!check.ok) return { ok: false, reason: check.reason };
-    const { state, events } = apply(this.state, id, action);
-    this.state = state;
-    return { ok: true, events };
+    try {
+      const { state, events } = apply(this.state, id, action);
+      this.state = state;
+      return { ok: true, events };
+    } catch (err) {
+      // M6 (final-fix-brief.md): validate уже сочло действие легальным —
+      // исключение из apply тут означает внутренний баг движка, а не ошибку
+      // игрока. Наружу должно уйти русское generic-сообщение (никогда не
+      // должен протечь сырой текст исключения), подробности — только в лог.
+      console.error(`handleAction: apply() выбросил исключение для игрока ${id}, действие:`, action, err);
+      return { ok: false, reason: 'Некорректный ход' };
+    }
   }
 
   viewFor(id: string): PlayerView | null {

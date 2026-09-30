@@ -200,6 +200,31 @@ test('сообщение от сокета вне комнаты (start без �
   expect(err.reason).toBe('вы не в комнате');
 });
 
+test('M9: причины ошибок на разных путях — все на кириллице', async () => {
+  const CYRILLIC = /[Ѐ-ӿ]/;
+  const c = await TestClient.connect(url);
+
+  // некорректное имя (M6) — пустое после обрезки пробелов
+  c.send({ t: 'create', name: '   ' });
+  const badName = await c.nextOfType('error');
+  expect(CYRILLIC.test(badName.reason)).toBe(true);
+
+  // сообщение от сокета вне комнаты
+  c.send({ t: 'start' });
+  const notInRoom = await c.nextOfType('error');
+  expect(CYRILLIC.test(notInRoom.reason)).toBe(true);
+
+  // join в несуществующую комнату
+  c.send({ t: 'join', room: 'ZZZZZ', name: 'Кто-то' });
+  const noRoom = await c.nextOfType('error');
+  expect(CYRILLIC.test(noRoom.reason)).toBe(true);
+
+  // resume неверным токеном
+  c.send({ t: 'resume', room: 'ZZZZZ', token: 'garbage' });
+  const badResume = await c.nextOfType('error');
+  expect(CYRILLIC.test(badResume.reason)).toBe(true);
+});
+
 test('после хода в events, полученных другим игроком, нет карт из текущей руки ходившего', async () => {
   const { a, b, aJoined, bJoined } = await createAndStartRoom();
   const aView1 = await a.nextOfType('view');
@@ -255,4 +280,26 @@ test('identity rebinding: resume одним токеном с двух соке�
   const presence = await b.nextOfType('presence');
   expect(presence.from).toBe(aJoined.me);
   expect(presence.pointer).toEqual([4, 5, 6]);
+});
+
+test('heartbeat (M4): живой клиент (авто-pong на уровне протокола ws) переживает несколько тиков без обрыва', async () => {
+  // Короткий heartbeatMs, отдельный от общего server/url из beforeEach —
+  // нужен именно чтобы несколько тиков произошли за разумное время теста.
+  const short = startServer(0, { heartbeatMs: 30 });
+  const shortUrl = `ws://localhost:${short.port}/ws`;
+  try {
+    const c = await TestClient.connect(shortUrl);
+    c.send({ t: 'create', name: 'Живой' });
+    await c.nextOfType('joined');
+
+    // 'ws' на клиенте отвечает на ping pong-ом автоматически (уровень
+    // протокола, не требует кода) — если проводка isAlive/pong работает,
+    // соединение должно пережить несколько тиков подряд.
+    await new Promise((resolve) => setTimeout(resolve, 30 * 5));
+
+    expect(c.ws.readyState).toBe(c.ws.OPEN);
+    c.close();
+  } finally {
+    await short.close();
+  }
 });

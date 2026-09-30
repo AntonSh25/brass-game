@@ -1,13 +1,21 @@
 import { WebSocketServer, type WebSocket } from 'ws';
+import { heartbeatTick } from './heartbeat';
 import { RoomRegistry } from './rooms';
 import type { Room } from './room';
 import type { ClientMsg, PlayerColor, ServerMsg } from './protocol';
 
 const HEARTBEAT_MS = 15_000;
 
+export interface StartServerOptions {
+  /** Интервал heartbeat-тика (M4, final-fix-brief.md) — по умолчанию 15с; тесты передают меньшее значение. */
+  heartbeatMs?: number;
+}
+
 interface ConnState {
   room: Room | null;
   playerId: string | null;
+  /** `true`, если с прошлого heartbeat-тика пришёл `pong` (см. heartbeat.ts). */
+  isAlive: boolean;
 }
 
 function send(ws: WebSocket, msg: ServerMsg): void {
@@ -134,26 +142,43 @@ function broadcastLobbyOrView(conns: Map<WebSocket, ConnState>, room: Room): voi
   }
 }
 
-export function startServer(port: number): { close(): Promise<void>; port: number } {
+export function startServer(port: number, options: StartServerOptions = {}): { close(): Promise<void>; port: number } {
+  const heartbeatMs = options.heartbeatMs ?? HEARTBEAT_MS;
   const registry = new RoomRegistry();
   const wss = new WebSocketServer({ port, path: '/ws' });
   const conns = new Map<WebSocket, ConnState>();
   const seatSockets: SeatSockets = new Map();
 
+  // M4 (final-fix-brief.md): раньше heartbeat только слал ping и никогда не
+  // проверял, ответил ли сокет — "полумёртвые" соединения (TCP-уровень жив,
+  // но клиент не отвечает, например сон ноутбука/потеря сети без FIN) висели
+  // в conns/seatSockets вечно. Теперь каждый сокет несёт isAlive (see
+  // ConnState), heartbeatTick — чистая функция, проверенная отдельно на
+  // фейковых сокетах (test/heartbeat.test.ts).
   const heartbeat = setInterval(() => {
-    for (const ws of conns.keys()) {
-      try {
-        ws.ping();
-      } catch {
-        // соединение уже мертво — событие close обработает очистку
-      }
-    }
-  }, HEARTBEAT_MS);
+    heartbeatTick(
+      Array.from(conns.entries()).map(([ws, state]) => ({
+        get isAlive() {
+          return state.isAlive;
+        },
+        set isAlive(value: boolean) {
+          state.isAlive = value;
+        },
+        terminate: () => ws.terminate(),
+        ping: () => ws.ping(),
+      })),
+    );
+  }, heartbeatMs);
   // Не держать процесс живым только из-за heartbeat-таймера (актуально для tsx watch / тестов).
   heartbeat.unref?.();
 
   wss.on('connection', (ws) => {
-    conns.set(ws, { room: null, playerId: null });
+    conns.set(ws, { room: null, playerId: null, isAlive: true });
+
+    ws.on('pong', () => {
+      const state = conns.get(ws);
+      if (state) state.isAlive = true;
+    });
 
     ws.on('message', (raw) => {
       const state = conns.get(ws);
