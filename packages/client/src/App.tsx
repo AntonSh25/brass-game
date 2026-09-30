@@ -28,5 +28,5 @@ export default function App(): JSX.Element {
   if (!conn.view) {
     return <Lobby conn={conn} />;
   }
-  return <Table conn={conn} />;
+  return <Table />;
 }
