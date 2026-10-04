@@ -20,6 +20,7 @@ import { beerOptions, consumeCoal } from './resources';
 import { LINKS, LINKS_BY_ID, LOCATIONS, MERCHANTS, locationOf } from './data/board';
 import { tileDef } from './data/industries';
 import { nextTileLevel } from './actions/build';
+import { processSales } from './actions/sell';
 
 // legalActions(state, player): полный перечень допустимых действий текущего
 // игрока — конечное множество с одной канонической раскладкой источников
@@ -274,11 +275,13 @@ function developCandidates(state: GameState, p: PlayerState): Action[] {
   return actions;
 }
 
-function sellCandidates(state: GameState, player: PlayerId, p: PlayerState): Action[] {
-  if (p.hand.length === 0) return [];
-  const card = p.hand[0]!.id;
-  const actions: Action[] = [];
-
+/**
+ * Продажи, которые игрок `player` может сделать на состоянии `state`: по одной
+ * канонической раскладке пива на пару (жетон, слот торговца). Без проверки
+ * `validate` — это суперсет, фильтруемый вызывающим.
+ */
+function saleCandidates(state: GameState, player: PlayerId, p: PlayerState): Sale[] {
+  const sales: Sale[] = [];
   for (const [slot, tile] of Object.entries(state.tiles)) {
     if (tile.owner !== player) continue;
     if (!SELLABLE.has(tile.industry as SellableIndustry)) continue;
@@ -302,11 +305,51 @@ function sellCandidates(state: GameState, player: PlayerId, p: PlayerState): Act
         if (merchantDef.bonus.kind === 'develop') {
           sale.developIndustry = firstDevelopableIndustry(p);
         }
-        actions.push({ type: 'sell', card, sales: [sale] });
+        sales.push(sale);
       }
     }
   }
-  return actions;
+  return sales;
+}
+
+function sellCandidates(state: GameState, player: PlayerId, p: PlayerState): Action[] {
+  if (p.hand.length === 0) return [];
+  const card = p.hand[0]!.id;
+  return saleCandidates(state, player, p).map((sale): Action => ({ type: 'sell', card, sales: [sale] }));
+}
+
+/**
+ * Продажи, которые можно добавить СЛЕДУЮЩИМИ к уже выбранным `prior` в одном
+ * действии «Продать» (правила разрешают несколько продаж за действие).
+ * Перечисление идёт на состоянии после последовательного применения `prior`
+ * (`processSales`) — поэтому пиво/бочки торговцев, потраченные предыдущими
+ * продажами, учтены. Каждый результат проверен `validate` полного действия
+ * с `[...prior, sale]`. Читает только поля `PlayerView` (см. шапку файла).
+ */
+export function legalSales(state: GameState, player: PlayerId, prior: Sale[]): Sale[] {
+  if (state.phase !== 'playing') return [];
+  if (state.turnOrder[state.turnIndex] !== player) return [];
+  const p = state.players.find((x) => x.id === player);
+  if (!p || p.hand.length === 0) return [];
+  const card = p.hand[0]!.id;
+
+  const after = processSales(state, player, prior);
+  if (!after.ok) return [];
+  const pAfter = after.state.players.find((x) => x.id === player)!;
+  const used = new Set(prior.map((s) => s.slot));
+
+  return saleCandidates(after.state, player, pAfter).filter(
+    (sale) => !used.has(sale.slot) && validate(state, player, { type: 'sell', card, sales: [...prior, sale] }).ok,
+  );
+}
+
+/** Источники железа: жетоны железа с кубами (по слоту), затем рынок (железо можно брать с любого жетона — связь не нужна). */
+export function ironOptions(state: GameState): IronSource[] {
+  const tiles = Object.entries(state.tiles)
+    .filter(([, t]) => t.industry === 'iron' && t.resources > 0)
+    .map(([slot]) => slot)
+    .sort();
+  return [...tiles.map((slot): IronSource => ({ kind: 'tile', slot })), { kind: 'market' }];
 }
 
 export function legalActions(state: GameState, player: PlayerId): Action[] {
