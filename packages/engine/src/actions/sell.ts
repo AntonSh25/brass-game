@@ -10,7 +10,7 @@ import type {
   ValidationResult,
 } from '../types';
 import { connected } from '../graph';
-import { locationOf, MERCHANTS } from '../data/board';
+import { LOCATIONS, locationOf, MERCHANTS } from '../data/board';
 import { INDUSTRY_NAMES, tileDef } from '../data/industries';
 import { beerOptions, consumeBeer, flipTile } from '../resources';
 
@@ -198,6 +198,14 @@ export function processSales(
   return { ok: true, state: cur, events };
 }
 
+/** «хлопковая фабрика из «Бирмингем» → «Оксфорд»» — для текста журнала. */
+function describeSale(sale: Sale, state: GameState): string {
+  const tile = state.tiles[sale.slot];
+  const what = tile ? INDUSTRY_NAMES[tile.industry] : 'товар';
+  const loc = LOCATIONS.find((l) => l.id === locationOf(sale.slot))?.name ?? '';
+  return `${what} из «${loc}» → «${merchantName(sale.merchant)}»`;
+}
+
 export function validateSell(state: GameState, player: PlayerId, action: SellAction): ValidationResult {
   if (action.sales.length === 0) {
     return { ok: false, reason: 'нужно продать хотя бы 1 товар' };
@@ -223,7 +231,7 @@ export function applySell(
     type: 'action',
     player,
     action,
-    text: `${player}: продаёт ${action.sales.length} товар(ов)`,
+    text: `${player}: продаёт ${action.sales.map((s) => describeSale(s, state)).join('; ')}`,
   };
 
   return { state: r.state, events: [actionEvent, ...r.events] };
