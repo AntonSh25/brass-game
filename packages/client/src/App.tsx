@@ -7,6 +7,8 @@ import { ActionBar } from './hud/ActionBar';
 import { ActionPanel } from './hud/ActionPanel';
 import { ConfirmCard } from './hud/ConfirmCard';
 import { DevelopDialog } from './hud/DevelopDialog';
+import { EraToast } from './hud/EraToast';
+import { GameOver } from './hud/GameOver';
 import { Hand } from './hud/Hand';
 import { Log } from './hud/Log';
 import { Markets } from './hud/Markets';
@@ -83,6 +85,8 @@ const GameHud = memo(function GameHud({
           <ConfirmCard state={state} view={view} connected={connected} dispatch={dispatch} submit={submit} />
         </div>
       )}
+      <EraToast view={view} seats={seats} />
+      {view.phase === 'finished' && <GameOver view={view} seats={seats} />}
       <ActionPanel view={view} seats={seats} error={error} errorSeq={errorSeq}>
         {isMyTurn && <ActionBar state={state} availability={availability} dispatch={dispatch} />}
       </ActionPanel>

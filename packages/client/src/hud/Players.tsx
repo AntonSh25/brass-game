@@ -28,7 +28,7 @@ export function Players({ view, seats }: PlayersProps): JSX.Element {
       <ul>
         {view.players.map((p) => {
           const seat = seats.find((s) => s.id === p.id);
-          const isTurn = p.id === currentPlayerId;
+          const isTurn = view.phase === 'playing' && p.id === currentPlayerId;
           const justActed = p.id === lastActorId;
           const className = [isTurn ? 'current-turn' : '', justActed ? 'just-acted' : '']
             .filter(Boolean)
