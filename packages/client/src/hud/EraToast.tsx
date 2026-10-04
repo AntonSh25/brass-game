@@ -20,13 +20,22 @@ export function EraToast({ view, seats }: EraToastProps): JSX.Element | null {
   const seenIndex = useRef<number>(latest?.index ?? -1);
   const [shown, setShown] = useState<NonNullable<typeof latest> | null>(null);
 
+  // Новый конец эпохи — по позиции в журнале (объект `latest` пересоздаётся
+  // на каждом рендере, поэтому зависимость — только index).
+  const latestIndex = latest?.index ?? -1;
   useEffect(() => {
     if (!latest || latest.index <= seenIndex.current) return;
     seenIndex.current = latest.index;
     setShown(latest);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestIndex]);
+
+  // Таймер скрытия живёт отдельно и зависит только от показанного тоста.
+  useEffect(() => {
+    if (!shown) return;
     const id = setTimeout(() => setShown(null), SHOW_MS);
     return () => clearTimeout(id);
-  }, [latest]);
+  }, [shown]);
 
   if (!shown) return null;
   const nameOf = (id: string): string => seats.find((s) => s.id === id)?.name ?? id;
