@@ -355,7 +355,9 @@ export function stepHint(state: BuilderState): string {
         ? 'Кликните свой жетон, чтобы продать'
         : 'Кликните ещё жетон или нажмите «Готово»';
     case 'scout':
-      return `Выберите ещё ${3 - state.cards.length} карт(ы) для сброса`;
+      return state.cards.length === 3
+        ? 'Три карты выбраны — нажмите «Готово»'
+        : `Выберите ещё ${3 - state.cards.length} карт(ы) для сброса`;
     case 'confirm':
       return 'Проверьте ход и подтвердите';
   }

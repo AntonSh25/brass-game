@@ -276,3 +276,8 @@ describe('подсказки и развитие', () => {
     expect(developAddable(full, ctx, single)).toBe(false);
   });
 });
+
+test('stepHint разведки с тремя картами предлагает нажать «Готово», а не «ещё 0 карт»', () => {
+  expect(stepHint({ step: 'scout', cards: ['a', 'b', 'c'] })).toMatch(/Готово/);
+  expect(stepHint({ step: 'scout', cards: ['a'] })).toMatch(/ещё 2/);
+});

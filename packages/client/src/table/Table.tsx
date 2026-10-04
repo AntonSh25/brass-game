@@ -230,7 +230,7 @@ export function Table({
   }
 
   return (
-    <div style={{ position: 'relative', width: '100vw', height: '100vh' }}>
+    <div style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'clip' }}>
       <Canvas shadows camera={{ position: DEFAULT_CAMERA_PRESET.position, fov: 45 }}>
         <ambientLight intensity={0.8} />
         <hemisphereLight args={['#fff3d6', '#3a2a18', 0.8]} />
