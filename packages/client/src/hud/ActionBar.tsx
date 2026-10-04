@@ -17,7 +17,7 @@ export interface ActionBarProps {
   dispatch: (event: BuilderEvent) => void;
 }
 
-/** Строка над рукой (ход кликом): подсказка шага, кнопки действий выбранной карты, «Готово» там, где оно нужно. */
+/** Часть панели «Действия» (ход кликом): подсказка шага, кнопки действий выбранной карты, «Готово» там, где оно нужно. */
 export function ActionBar({ state, availability, dispatch }: ActionBarProps): JSX.Element {
   const active = activeMode(state);
   const doneLabel =
@@ -34,7 +34,7 @@ export function ActionBar({ state, availability, dispatch }: ActionBarProps): JS
     (state.step === 'scout' && state.cards.length === 3);
 
   return (
-    <div className="hud-panel hud-action-bar">
+    <div className="action-bar">
       <p className="action-hint">{stepHint(state)}</p>
       {availability && (
         <div className="action-modes">

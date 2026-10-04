@@ -47,12 +47,12 @@ interface GameHudProps {
  *   - `Players` — верхний левый угол;
  *   - `Markets` — верхний правый угол;
  *   - `Log` — нижний левый угол, источник — `view.log`;
- *   - `Hand` + `ActionBar` — низ по центру: карты руки и действия
- *     выбранной карты (ход кликом, `turn/moveBuilder.ts`);
+ *   - `Hand` — низ по центру: карты руки (ход кликом, `turn/moveBuilder.ts`);
  *   - `DevelopDialog` / `ConfirmCard` — по центру, для шагов без цели на
  *     поле (развитие, заём, пас, разведка); подтверждение хода с целью на
  *     поле рисует `MovePopup` внутри сцены (см. `Game`);
- *   - `ActionPanel` — правый нижний угол: чей ход, тост ошибки, итог.
+ *   - `ActionPanel` — правый нижний угол: чей ход, `ActionBar` (подсказка
+ *     шага и действия выбранной карты), тост ошибки, итог.
  *
  * `React.memo` (I4): принимает `view`/`seats`/… ПО ОТДЕЛЬНОСТИ, а не весь
  * `UseConnection` (тот пересоздаётся на каждый рендер `App`).
@@ -72,7 +72,6 @@ const GameHud = memo(function GameHud({
       <Players view={view} seats={seats} />
       <Markets view={view} />
       <Log log={view.log} seats={seats} />
-      {isMyTurn && <ActionBar state={state} availability={availability} dispatch={dispatch} />}
       <Hand
         view={view}
         selected={selectedCards(state)}
@@ -84,7 +83,9 @@ const GameHud = memo(function GameHud({
           <ConfirmCard state={state} view={view} connected={connected} dispatch={dispatch} submit={submit} />
         </div>
       )}
-      <ActionPanel view={view} seats={seats} error={error} errorSeq={errorSeq} />
+      <ActionPanel view={view} seats={seats} error={error} errorSeq={errorSeq}>
+        {isMyTurn && <ActionBar state={state} availability={availability} dispatch={dispatch} />}
+      </ActionPanel>
     </>
   );
 });

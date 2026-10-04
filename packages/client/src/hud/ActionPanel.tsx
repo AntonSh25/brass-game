@@ -1,6 +1,6 @@
 import type { PlayerId, PlayerView } from '@brass/engine';
 import type { SeatInfo } from '@brass/server/src/protocol';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { actionPanelTitle, rankPlayers } from './actions';
 
 export interface ActionPanelProps {
@@ -13,6 +13,8 @@ export interface ActionPanelProps {
    * самого `error` как зависимость эффекта тоста, чтобы повторная одинаковая
    * ошибка тоже перезапускала таймер показа. */
   errorSeq: number;
+  /** Содержимое под статусом хода — `ActionBar` в свой ход. */
+  children?: ReactNode;
 }
 
 function nameOf(id: PlayerId | undefined, seats: SeatInfo[]): string {
@@ -26,7 +28,7 @@ function nameOf(id: PlayerId | undefined, seats: SeatInfo[]): string {
  * ход, сколько действий осталось, тост ошибки сервера и итог партии
  * (`rankPlayers` — посчитанного `score` в `PlayerView` нет).
  */
-export function ActionPanel({ view, seats, error, errorSeq }: ActionPanelProps): JSX.Element {
+export function ActionPanel({ view, seats, error, errorSeq, children }: ActionPanelProps): JSX.Element {
   const [toast, setToast] = useState<string | null>(null);
 
   // M1: игнорируем ошибки, случившиеся ДО монтирования этой панели (например,
@@ -57,10 +59,11 @@ export function ActionPanel({ view, seats, error, errorSeq }: ActionPanelProps):
           ))}
         </ol>
       ) : isMyTurn ? (
-        <p>Ваш ход — осталось действий: {view.actionsLeft}</p>
+        <p className="turn-status">Ваш ход. Осталось действий: {view.actionsLeft}</p>
       ) : (
         <p>Ходит {nameOf(currentPlayerId, seats)}…</p>
       )}
+      {children}
       {toast && <div className="toast">{toast}</div>}
     </div>
   );
