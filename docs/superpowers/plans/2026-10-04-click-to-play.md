@@ -43,16 +43,16 @@
 - `legalSales(state: GameState, player: PlayerId, prior: Sale[]): Sale[]` — `[]` если не ход игрока / пустая рука / `prior` невалиден; иначе продажи на состоянии после `processSales(state, player, prior)`, по одной канонической раскладке пива на пару (жетон, торговец-слот), без жетонов из `prior`; каждая проходит `validate(state, player, {type:'sell', card: hand[0].id, sales:[...prior, sale]})`.
 - `coalOptions(state, at: NodeId[])`, `beerOptions(state, player, at: NodeId[])` — без изменений, только экспорт.
 
-- [ ] **Step 1: тесты** `choices.test.ts`:
+- [x] **Step 1: тесты** `choices.test.ts`:
   - `ironOptions` на старте — только `[{kind:'market'}]`; после постановки жетона железа с кубами (через helpers-модификацию состояния) — его слот первым, рынок последним.
   - `legalSales(state, p, [])` на старте — `[]` (нечего продавать).
   - сценарий: у игрока два продаваемых жетона, связанных с торговцем, пива ровно на одну продажу → `legalSales(..., [])` содержит оба; после выбора первого `legalSales(..., [first])` не содержит второй.
   - все элементы `legalSales` проходят `validate` полного `sell`.
   - `legalSales` с `prior`, ссылающимся на чужой жетон → `[]`.
-- [ ] **Step 2:** прогнать — FAIL (нет экспорта).
-- [ ] **Step 3:** реализация: `saleCandidates(state, player, p): Sale[]` из тела `sellCandidates`; `sellCandidates` = `saleCandidates(...).map(s => ({type:'sell', card, sales:[s]}))`; `legalSales` поверх `processSales`.
-- [ ] **Step 4:** `pnpm --filter @brass/engine test` — PASS (в т.ч. fuzz).
-- [ ] **Step 5:** commit `feat(engine): choice helpers — ironOptions, legalSales, exported coal/beer options`.
+- [x] **Step 2:** прогнать — FAIL (нет экспорта).
+- [x] **Step 3:** реализация: `saleCandidates(state, player, p): Sale[]` из тела `sellCandidates`; `sellCandidates` = `saleCandidates(...).map(s => ({type:'sell', card, sales:[s]}))`; `legalSales` поверх `processSales`.
+- [x] **Step 4:** `pnpm --filter @brass/engine test` — PASS (в т.ч. fuzz).
+- [x] **Step 5:** commit `feat(engine): choice helpers — ironOptions, legalSales, exported coal/beer options`.
 
 ### Task 2: Клиент — цели по карте (`src/turn/targets.ts`)
 
@@ -71,9 +71,9 @@
 - `sellTargets(view, card, sales: Sale[]): Map<SlotId, Sale[]>` — `legalSales(asState(view), view.me, sales)` по слоту.
 - `actionAvailability(view, actions, card): Record<Mode, {enabled: boolean; reason?: string}>` — `build`: есть цели; `network`/`develop`/`loan`/`pass`: есть вариант с подменённой картой (`reason` — из `isValid` первого кандидата или «Нет доступных вариантов»); `sell`: `sellTargets` не пуст; `scout`: в руке ≥ 3 карты и `isValid` разведки с этой картой + двумя любыми другими.
 
-- [ ] **Step 1: тесты:** на `createGame` (2 игрока, seed 1) для текущего игрока: у каждой карты руки `buildTargets` — подмножество `build`-ходов этой карты; для карты-локации все слоты — в этой локации или (если сеть пуста) любые; `networkFirstLinks` с картой ≠ `hand[0]` непуст и каждый проходит `validate`; `developChoices` с последней картой руки — все `validate`; `actionAvailability(...).pass.enabled === true`; `scout` недоступен, если в руке джокер (подменить руку в состоянии через spread) — `reason` непустая русская строка; вне своего хода (`actions = []`) все режимы `enabled: false`.
-- [ ] **Step 2:** FAIL → **Step 3:** реализация → **Step 4:** PASS.
-- [ ] **Step 5:** commit `feat(client): card-driven move targets`.
+- [x] **Step 1: тесты:** на `createGame` (2 игрока, seed 1) для текущего игрока: у каждой карты руки `buildTargets` — подмножество `build`-ходов этой карты; для карты-локации все слоты — в этой локации или (если сеть пуста) любые; `networkFirstLinks` с картой ≠ `hand[0]` непуст и каждый проходит `validate`; `developChoices` с последней картой руки — все `validate`; `actionAvailability(...).pass.enabled === true`; `scout` недоступен, если в руке джокер (подменить руку в состоянии через spread) — `reason` непустая русская строка; вне своего хода (`actions = []`) все режимы `enabled: false`.
+- [x] **Step 2:** FAIL → **Step 3:** реализация → **Step 4:** PASS.
+- [x] **Step 5:** commit `feat(client): card-driven move targets`.
 
 ### Task 3: Клиент — альтернативы ресурсов (`src/turn/sources.ts`)
 
@@ -84,9 +84,9 @@
 - `draftChoices(view: PlayerView, draft: Action): Choice[]` — по одной `Choice` на каждую позицию: `build.coal[i]`, `build.iron[i]`, `network.coal[i]`, `network.beer[i]`, `develop.iron[i]`, `sell.sales[j].beer[i]`, `sell.sales[j].developIndustry`, `sell.sales[j]` (торговец). Альтернатива = черновик с заменённой одной позицией, прошедший `isValid` и отличающийся от текущего. `Choice` включается, только если `alternatives.length > 0`.
 - `sourceLabel(view, src: CoalSource | IronSource | BeerSource): string` — «шахта «<локация>»», «рынок», «пивоварня «<локация>» (<владелец: своя/чужая>)», «бочка торговца «<имя>»».
 
-- [ ] **Step 1: тесты:** черновик `build` без ресурсов → `[]`; черновик с углём при двух равноудалённых шахтах (состояние, собранное вручную: две шахты с кубами в соседних локациях, связи построены) → одна `Choice` с альтернативой другой шахты, и она проходит `validate`; черновик с рынком железа при наличии жетона железа → альтернатива «железо с жетона»; подписи без латинских id.
-- [ ] **Step 2:** FAIL → **Step 3:** реализация → **Step 4:** PASS.
-- [ ] **Step 5:** commit `feat(client): resource source alternatives for move drafts`.
+- [x] **Step 1: тесты:** черновик `build` без ресурсов → `[]`; черновик с углём при двух равноудалённых шахтах (состояние, собранное вручную: две шахты с кубами в соседних локациях, связи построены) → одна `Choice` с альтернативой другой шахты, и она проходит `validate`; черновик с рынком железа при наличии жетона железа → альтернатива «железо с жетона»; подписи без латинских id.
+- [x] **Step 2:** FAIL → **Step 3:** реализация → **Step 4:** PASS.
+- [x] **Step 5:** commit `feat(client): resource source alternatives for move drafts`.
 
 ### Task 4: Клиент — сборщик хода (`src/turn/moveBuilder.ts`)
 
@@ -114,9 +114,9 @@ function boardTargets(s: BuilderState, ctx: BuilderCtx): { slots: SlotId[]; link
 ```
 Правила переходов: см. спеку §2. `confirm` строится функцией `toConfirm(options, back, ctx)`: `draft = options[0]`, `error` = причина `isValid`, если не прошёл.
 
-- [ ] **Step 1: тесты:** `selectCard` из idle → `card/build`; повторный `selectCard` той же карты → idle; другой карты → `card` с новой картой; `clickSlot` по цели → `confirm` с `options` = варианты слота; по не-цели → без изменений; `mode:'pass'` → `confirm` с `pass` выбранной картой; `mode:'loan'` аналогично; `mode:'scout'` → `scout` с `[card]`, ещё два `selectCard` → 3 карты, `done` → `confirm` со `scout`; `done` при 2 картах → без изменений; `mode:'develop'` → `toggleIndustry` ×2 → `done` → `confirm` с двумя отраслями; третья отрасль не добавляется; `back` из `confirm` возвращает `back`; `back` из `card` → idle; канал (эпоха каналов) `clickLink` → сразу `confirm` (вторых нет) — Review Focus 3; `syncWithView` при пустом `actions` → idle; при карте не из руки → idle — Review Focus 1; `boardTargets` в `card/build` = ключи `buildTargets`.
-- [ ] **Step 2:** FAIL → **Step 3:** реализация → **Step 4:** PASS.
-- [ ] **Step 5:** commit `feat(client): move builder state machine`.
+- [x] **Step 1: тесты:** `selectCard` из idle → `card/build`; повторный `selectCard` той же карты → idle; другой карты → `card` с новой картой; `clickSlot` по цели → `confirm` с `options` = варианты слота; по не-цели → без изменений; `mode:'pass'` → `confirm` с `pass` выбранной картой; `mode:'loan'` аналогично; `mode:'scout'` → `scout` с `[card]`, ещё два `selectCard` → 3 карты, `done` → `confirm` со `scout`; `done` при 2 картах → без изменений; `mode:'develop'` → `toggleIndustry` ×2 → `done` → `confirm` с двумя отраслями; третья отрасль не добавляется; `back` из `confirm` возвращает `back`; `back` из `card` → idle; канал (эпоха каналов) `clickLink` → сразу `confirm` (вторых нет) — Review Focus 3; `syncWithView` при пустом `actions` → idle; при карте не из руки → idle — Review Focus 1; `boardTargets` в `card/build` = ключи `buildTargets`.
+- [x] **Step 2:** FAIL → **Step 3:** реализация → **Step 4:** PASS.
+- [x] **Step 5:** commit `feat(client): move builder state machine`.
 
 ### Task 5: Поле — подсветка набора целей и клик
 
@@ -127,10 +127,10 @@ function boardTargets(s: BuilderState, ctx: BuilderCtx): { slots: SlotId[]; link
 - `Table` props `targets`, `onPick?: (id: string) => void`, `popup?: ReactNode` (рендерится внутри `Canvas`).
 - `pick.ts`: `isClickNotDrag(down: {x,y}, up: {x,y}, threshold = 5): boolean`; `pickTarget(point, targets): string | null` — ближайший к точке id из `targets.slots ∪ targets.links` в радиусе `hoverTarget` (0.3), иначе `null`.
 
-- [ ] **Step 1: тесты** `pick.test.ts`: `isClickNotDrag` 0/4/6 px; `pickTarget` выбирает только среди целей (слот рядом, но не цель → `null`), слот предпочтительнее связи на равном расстоянии.
-- [ ] **Step 2:** FAIL → **Step 3:** реализация + подключение в `Table` (`onPointerDown` запоминает экранную точку, `onClick` проверяет `isClickNotDrag`, затем `pickTarget`) — Review Focus 2.
-- [ ] **Step 4:** PASS, `pnpm --filter @brass/client typecheck`.
-- [ ] **Step 5:** commit `feat(client): board target highlights and click picking`.
+- [x] **Step 1: тесты** `pick.test.ts`: `isClickNotDrag` 0/4/6 px; `pickTarget` выбирает только среди целей (слот рядом, но не цель → `null`), слот предпочтительнее связи на равном расстоянии.
+- [x] **Step 2:** FAIL → **Step 3:** реализация + подключение в `Table` (`onPointerDown` запоминает экранную точку, `onClick` проверяет `isClickNotDrag`, затем `pickTarget`) — Review Focus 2.
+- [x] **Step 4:** PASS, `pnpm --filter @brass/client typecheck`.
+- [x] **Step 5:** commit `feat(client): board target highlights and click picking`.
 
 ### Task 6: HUD — рука, панель действий, всплывающие окна, сборка в `App`
 
@@ -144,14 +144,14 @@ function boardTargets(s: BuilderState, ctx: BuilderCtx): { slots: SlotId[]; link
 - `ActionPanel`: удалить список/вкладки, оставить «Ходит <имя>…» / «Ваш ход: выберите карту» / итог / тост. Из `actions.ts` удалить `groupActions`, `ActionOption`, `ActionGroup`, `ActionMenu`, `ActionTarget`, `actionKey`, `actionTarget`, `TYPE_LABEL`, `ACTION_TYPE_ORDER` (если не используются) и их тесты; `describeAction` остаётся.
 - `App`: `highlight` state заменяется на builder; `Table` получает `targets`, `onPick` (→ `clickSlot`/`clickLink` по `isSlotId`), `popup`.
 
-- [ ] **Step 1:** обновить `actions.test.ts` (убрать тесты `groupActions`, оставить `describeAction`/`rankPlayers`/`actionPanelTitle`).
-- [ ] **Step 2:** реализация компонентов и проводки.
-- [ ] **Step 3:** `pnpm test && pnpm typecheck && pnpm build` — PASS.
-- [ ] **Step 4:** ручная проверка в браузере (`pnpm dev`, две вкладки): строительство, канал, развитие 1/2, продажа (если доступна), заём, пас, разведка; ошибки консоли отсутствуют.
-- [ ] **Step 5:** commit `feat(client): click-to-play — hand, action bar, move popup`.
+- [x] **Step 1:** обновить `actions.test.ts` (убрать тесты `groupActions`, оставить `describeAction`/`rankPlayers`/`actionPanelTitle`).
+- [x] **Step 2:** реализация компонентов и проводки.
+- [x] **Step 3:** `pnpm test && pnpm typecheck && pnpm build` — PASS.
+- [x] **Step 4:** ручная проверка в браузере (`pnpm dev`, две вкладки): строительство, канал, развитие 1/2, продажа (если доступна), заём, пас, разведка; ошибки консоли отсутствуют.
+- [x] **Step 5:** commit `feat(client): click-to-play — hand, action bar, move popup`.
 
 ### Task 7: Финал
 
-- [ ] **Step 1:** README: раздел «Как ходить» (карта → цель → подтверждение, Esc — назад).
-- [ ] **Step 2:** полный прогон `pnpm test && pnpm typecheck && pnpm build`; отметить галочки в этом плане.
-- [ ] **Step 3:** commit `docs: how to play (click-to-play)`.
+- [x] **Step 1:** README: раздел «Как ходить» (карта → цель → подтверждение, Esc — назад).
+- [x] **Step 2:** полный прогон `pnpm test && pnpm typecheck && pnpm build`; отметить галочки в этом плане.
+- [x] **Step 3:** commit `docs: how to play (click-to-play)`.
