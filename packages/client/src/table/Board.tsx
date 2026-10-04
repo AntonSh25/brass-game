@@ -1,10 +1,10 @@
 import { useTexture } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { memo, useEffect, useRef } from 'react';
+import { Suspense, memo, useEffect, useRef } from 'react';
 import { SRGBColorSpace } from 'three';
 import type { MeshStandardMaterial } from 'three';
 import type { LinkId, MerchantId, PlayerId, PlayerView, SlotId } from '@brass/engine';
-import type { SeatInfo } from '@brass/server/src/protocol';
+import type { PlayerColor, SeatInfo } from '@brass/server/src/protocol';
 import { linkPos, merchantPos, slotPos } from '../layout/layout';
 import { PLAYER_COLOR_HEX } from '../theme/colors';
 import { LinkPiece, ResourceStack, TilePiece } from './pieces';
@@ -45,6 +45,11 @@ const FALLBACK_COLOR = '#8a8378';
 function colorFor(seats: SeatInfo[], playerId: PlayerId): string {
   const seat = seats.find((s) => s.id === playerId);
   return seat ? PLAYER_COLOR_HEX[seat.color] : FALLBACK_COLOR;
+}
+
+/** Набор арта владельца; неизвестный игрок (не должно происходить) — золотой набор. */
+function artColorFor(seats: SeatInfo[], playerId: PlayerId): PlayerColor {
+  return seats.find((s) => s.id === playerId)?.color ?? 'yellow';
 }
 
 const HIGHLIGHT_PULSE_SPEED = 3;
@@ -167,7 +172,11 @@ const EMPTY_SEATS: SeatInfo[] = [];
  * `Table.tsx`/`App.tsx`: `view`/`seats`/`targets` передаются как стабильные
  * ссылки, меняющиеся только когда реально меняются).
  */
-export const Board = memo(function Board({ view, seats = EMPTY_SEATS, targets }: BoardProps): JSX.Element {
+export const Board = memo(function Board({
+  view,
+  seats = EMPTY_SEATS,
+  targets,
+}: BoardProps): JSX.Element {
   const texture = useTexture('/board.webp');
   const gl = useThree((state) => state.gl);
 
@@ -198,12 +207,28 @@ export const Board = memo(function Board({ view, seats = EMPTY_SEATS, targets }:
 
       {view && (
         <>
+          {/* Своя граница Suspense у каждой фишки: текстуры арта грузятся
+              параллельно и не прячут всё поле, пока не загрузится последняя. */}
           {Object.entries(view.tiles).map(([slot, tile]) => (
-            <TilePiece key={slot} slot={slot} tile={tile} color={colorFor(seats, tile.owner)} />
+            <Suspense key={slot} fallback={null}>
+              <TilePiece
+                slot={slot}
+                tile={tile}
+                color={colorFor(seats, tile.owner)}
+                playerColor={artColorFor(seats, tile.owner)}
+              />
+            </Suspense>
           ))}
 
           {Object.entries(view.links).map(([linkId, owner]) => (
-            <LinkPiece key={linkId} link={linkId} color={colorFor(seats, owner)} era={view.era} />
+            <Suspense key={linkId} fallback={null}>
+              <LinkPiece
+                link={linkId}
+                color={colorFor(seats, owner)}
+                playerColor={artColorFor(seats, owner)}
+                era={view.era}
+              />
+            </Suspense>
           ))}
 
           {Object.entries(view.merchants).map(([merchantId, slots]) =>
@@ -232,7 +257,12 @@ export const Board = memo(function Board({ view, seats = EMPTY_SEATS, targets }:
               <HighlightSlot key={slot} slot={slot} color={colorFor(seats, view.me)} />
             ))}
           {targets.selectedSlots.map((slot) => (
-            <HighlightSlot key={`sel-${slot}`} slot={slot} color={colorFor(seats, view.me)} selected />
+            <HighlightSlot
+              key={`sel-${slot}`}
+              slot={slot}
+              color={colorFor(seats, view.me)}
+              selected
+            />
           ))}
           {targets.links
             .filter((link) => !targets.selectedLinks.includes(link))
@@ -240,7 +270,12 @@ export const Board = memo(function Board({ view, seats = EMPTY_SEATS, targets }:
               <HighlightLink key={link} link={link} color={colorFor(seats, view.me)} />
             ))}
           {targets.selectedLinks.map((link) => (
-            <HighlightLink key={`sel-${link}`} link={link} color={colorFor(seats, view.me)} selected />
+            <HighlightLink
+              key={`sel-${link}`}
+              link={link}
+              color={colorFor(seats, view.me)}
+              selected
+            />
           ))}
         </>
       )}

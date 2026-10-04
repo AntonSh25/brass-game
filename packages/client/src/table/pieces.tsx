@@ -1,8 +1,10 @@
-import { RoundedBox, Text } from '@react-three/drei';
+import { useTexture } from '@react-three/drei';
+import { useLayoutEffect } from 'react';
+import { SRGBColorSpace, type Texture } from 'three';
 import type { Era, LinkId, PlacedTile, SlotId } from '@brass/engine';
+import type { PlayerColor } from '@brass/server/src/protocol';
+import { linkArt, tileArt } from '../art/art';
 import { linkPos, slotPos } from '../layout/layout';
-import { industryShortLabel, romanNumeral } from '../hud/format';
-import { TILE_FLIPPED_COLOR } from '../theme/colors';
 
 // 3D-фишки на игровом поле: жетоны предприятий (TilePiece), связи
 // (LinkPiece) и кучки ресурсов на них/у торговцев (ResourceStack).
@@ -10,11 +12,20 @@ import { TILE_FLIPPED_COLOR } from '../theme/colors';
 // компоненты — чистый рендер по данным `PlayerView`, без побочных эффектов.
 
 const TILE_WIDTH = 0.42;
-const TILE_HEIGHT = 0.06;
+const TILE_HEIGHT = 0.05;
 const TILE_DEPTH = 0.42;
-const TILE_TEXT_COLOR = '#f5ecd8';
-const TILE_BORDER_COLOR = '#d4af37';
-const FONT_BOLD = '/fonts/PT_Serif-Web-Bold.ttf';
+const TILE_FLIPPED_SIDE = '#1b140c';
+
+/** Текстура арта в sRGB (иначе цвета жетонов выглядят выцветшими). */
+function useArt(url: string): Texture {
+  const texture = useTexture(url);
+  useLayoutEffect(() => {
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = 8;
+    texture.needsUpdate = true;
+  }, [texture]);
+  return texture;
+}
 
 /** Вид ресурса, который может лежать на жетоне предприятия (кубы угля/железа, бочки пива). */
 export type ResourceKind = 'coal' | 'iron' | 'beer';
@@ -79,22 +90,22 @@ export function ResourceStack({ kind, count, at }: ResourceStackProps): JSX.Elem
 export interface TilePieceProps {
   slot: SlotId;
   tile: PlacedTile;
-  /** Hex-цвет владельца (см. theme/colors.ts) — используется для лицевой стороны, не флиппнутой. */
+  /** Hex-цвет владельца (см. theme/colors.ts) — борта плашки. */
   color: string;
+  /** Цвет владельца как id набора арта (tiles/<color>/...). */
+  playerColor: PlayerColor;
 }
 
 /**
- * Жетон предприятия: скруглённая плашка цвета владельца с надписью
- * (сокращение отрасли + римский уровень) и ресурсами (кубы/бочки) сверху.
- * Перевёрнутый (`flipped`) жетон — тёмная сторона на золотой окантовке,
- * без надписи и ресурсов (к моменту переворота ресурсов на жетоне не остаётся).
+ * Жетон предприятия: тонкая плашка, сверху — оригинальный арт жетона (лицо;
+ * после переворота — оборот с ОП и доходом), борта — цвет владельца (у
+ * перевёрнутого — тёмные). Ресурсы (кубы/бочки) лежат поверх лица.
  */
-export function TilePiece({ slot, tile, color }: TilePieceProps): JSX.Element | null {
+export function TilePiece({ slot, tile, color, playerColor }: TilePieceProps): JSX.Element | null {
+  const texture = useArt(tileArt(playerColor, tile.industry, tile.level, tile.flipped ? 'back' : 'front'));
   // I6 (final-fix-brief.md): `slotPos` бросает исключение, если для `slot`
-  // нет координат в разметке поля (см. layout.ts `requireEntry`) — раньше
-  // это падало прямо в рендер и валило всё дерево `Board`/`Table` (спасал бы
-  // только ErrorBoundary целиком поверх стола). Пропускаем ЭТОТ жетон и
-  // логируем — остальное поле продолжает рисоваться.
+  // нет координат в разметке поля — пропускаем ЭТОТ жетон и логируем,
+  // остальное поле продолжает рисоваться.
   let pos: [number, number, number];
   try {
     pos = slotPos(slot);
@@ -103,56 +114,24 @@ export function TilePiece({ slot, tile, color }: TilePieceProps): JSX.Element | 
     return null;
   }
   const resourceKind = resourceKindFor(tile.industry);
-
-  // Перевёрнутый жетон приподнят на золотой «окантовке» — более широкой и
-  // низкой плашке под основной, видимой снаружи как тонкая рамка сверху.
-  const borderHeight = tile.flipped ? TILE_HEIGHT * 0.5 : 0;
-  const mainY = borderHeight + TILE_HEIGHT / 2;
-  const topY = mainY + TILE_HEIGHT / 2;
+  const side = tile.flipped ? TILE_FLIPPED_SIDE : color;
+  const topY = TILE_HEIGHT;
 
   return (
     <group position={pos}>
-      {tile.flipped && (
-        <RoundedBox
-          args={[TILE_WIDTH + 0.04, borderHeight, TILE_DEPTH + 0.04]}
-          radius={0.03}
-          smoothness={2}
-          position={[0, borderHeight / 2, 0]}
-        >
-          <meshStandardMaterial color={TILE_BORDER_COLOR} roughness={0.3} metalness={0.6} />
-        </RoundedBox>
-      )}
-
-      <RoundedBox
-        args={[TILE_WIDTH, TILE_HEIGHT, TILE_DEPTH]}
-        radius={0.04}
-        smoothness={4}
-        position={[0, mainY, 0]}
-        castShadow
-        receiveShadow
-      >
-        <meshStandardMaterial color={tile.flipped ? TILE_FLIPPED_COLOR : color} roughness={0.6} />
-      </RoundedBox>
-
-      {!tile.flipped && (
-        <Text
-          position={[0, topY + 0.001, 0]}
-          rotation={[-Math.PI / 2, 0, 0]}
-          fontSize={0.075}
-          lineHeight={1.1}
-          color={TILE_TEXT_COLOR}
-          anchorX="center"
-          anchorY="middle"
-          textAlign="center"
-          font={FONT_BOLD}
-          maxWidth={TILE_WIDTH}
-        >
-          {`${industryShortLabel(tile.industry)}\n${romanNumeral(tile.level)}`}
-        </Text>
-      )}
+      <mesh position={[0, TILE_HEIGHT / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[TILE_WIDTH, TILE_HEIGHT, TILE_DEPTH]} />
+        {/* Порядок граней box: +x, −x, +y (верх — арт), −y, +z, −z. */}
+        <meshStandardMaterial attach="material-0" color={side} roughness={0.7} />
+        <meshStandardMaterial attach="material-1" color={side} roughness={0.7} />
+        <meshStandardMaterial attach="material-2" map={texture} roughness={0.55} />
+        <meshStandardMaterial attach="material-3" color={side} roughness={0.7} />
+        <meshStandardMaterial attach="material-4" color={side} roughness={0.7} />
+        <meshStandardMaterial attach="material-5" color={side} roughness={0.7} />
+      </mesh>
 
       {!tile.flipped && resourceKind && tile.resources > 0 && (
-        <ResourceStack kind={resourceKind} count={tile.resources} at={[0, topY + 0.025, 0]} />
+        <ResourceStack kind={resourceKind} count={tile.resources} at={[0.06, topY + 0.035, 0.08]} />
       )}
     </group>
   );
@@ -160,28 +139,24 @@ export function TilePiece({ slot, tile, color }: TilePieceProps): JSX.Element | 
 
 export interface LinkPieceProps {
   link: LinkId;
-  /** Hex-цвет владельца связи. */
+  /** Hex-цвет владельца связи — борта плашки. */
   color: string;
-  /** Текущая эпоха партии: связи предыдущей эпохи полностью снимаются с поля
-   * при её окончании (см. era.ts startRailEra), поэтому все связи,
-   * присутствующие в `view.links`, всегда построены в ТЕКУЩУЮ эпоху — era
-   * одна на все LinkPiece, не нужно хранить её на каждой связи отдельно. */
+  /** Цвет владельца как id набора арта. */
+  playerColor: PlayerColor;
+  /** Текущая эпоха партии: связи предыдущей эпохи снимаются с поля при её
+   * окончании (см. era.ts startRailEra), поэтому все связи во `view.links`
+   * построены в текущую эпоху — era одна на все LinkPiece. */
   era: Era;
 }
 
-const LINK_WIDTH = 0.55;
-const LINK_HEIGHT = 0.05;
-const LINK_DEPTH = 0.16;
-const CANAL_STRIPE_COLOR = '#2f5d8a';
-const RAIL_STRIPE_COLOR = '#2a2a2a';
+const LINK_WIDTH = 0.52;
+const LINK_HEIGHT = 0.04;
+const LINK_DEPTH = 0.24;
 
-/**
- * Жетон связи: плашка цвета владельца, повёрнутая по направлению связи, с
- * полосой-эпохой сверху (синяя — канал, тёмная «шпальная» — ж/д).
- */
-export function LinkPiece({ link, color, era }: LinkPieceProps): JSX.Element | null {
-  // I6: тот же guard, что и в TilePiece выше — не рушить рендер всей доски
-  // из-за одной отсутствующей записи в разметке.
+/** Жетон связи: плашка, повёрнутая по направлению связи, сверху — арт баржи (каналы) или паровоза (ж/д). */
+export function LinkPiece({ link, color, playerColor, era }: LinkPieceProps): JSX.Element | null {
+  const texture = useArt(linkArt(playerColor, era));
+  // I6: тот же guard, что и в TilePiece — не рушить рендер всей доски.
   let pos: [number, number, number];
   let angle: number;
   try {
@@ -190,17 +165,17 @@ export function LinkPiece({ link, color, era }: LinkPieceProps): JSX.Element | n
     console.warn(`LinkPiece: нет координат связи «${link}» в разметке поля`, err);
     return null;
   }
-  const stripeColor = era === 'canal' ? CANAL_STRIPE_COLOR : RAIL_STRIPE_COLOR;
 
   return (
     <group position={pos} rotation={[0, angle, 0]}>
       <mesh position={[0, LINK_HEIGHT / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[LINK_WIDTH, LINK_HEIGHT, LINK_DEPTH]} />
-        <meshStandardMaterial color={color} roughness={0.6} />
-      </mesh>
-      <mesh position={[0, LINK_HEIGHT + 0.003, 0]}>
-        <boxGeometry args={[LINK_WIDTH * 0.9, 0.006, LINK_DEPTH * 0.3]} />
-        <meshStandardMaterial color={stripeColor} roughness={0.5} />
+        <meshStandardMaterial attach="material-0" color={color} roughness={0.7} />
+        <meshStandardMaterial attach="material-1" color={color} roughness={0.7} />
+        <meshStandardMaterial attach="material-2" map={texture} roughness={0.55} />
+        <meshStandardMaterial attach="material-3" color={color} roughness={0.7} />
+        <meshStandardMaterial attach="material-4" color={color} roughness={0.7} />
+        <meshStandardMaterial attach="material-5" color={color} roughness={0.7} />
       </mesh>
     </group>
   );

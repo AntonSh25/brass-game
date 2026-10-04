@@ -289,13 +289,14 @@ input {
 }
 
 .hand-card {
-  width: 88px;
-  min-height: 120px;
-  margin-left: -18px;
-  background: #fffaf0;
+  width: 104px;
+  height: 146px;
+  margin-left: -26px;
+  background: #1b140c;
   border: 2px solid var(--brass);
-  border-radius: 6px;
-  padding: 0.4rem;
+  border-radius: 7px;
+  padding: 0;
+  overflow: hidden;
   font-size: 0.72rem;
   text-align: center;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
@@ -382,9 +383,9 @@ input {
 /* Ход кликом: рука, панель действий выбранной карты, подтверждение хода. */
 
 button.hand-card {
-  height: auto;
-  border-radius: 6px;
-  padding: 0.4rem;
+  height: 146px;
+  border-radius: 7px;
+  padding: 0;
   font-size: 0.72rem;
   color: var(--ink);
   cursor: pointer;
@@ -548,4 +549,25 @@ button.hand-card.wild {
   min-width: 1.2rem;
   text-align: center;
   font-weight: 700;
+}
+
+.hand-card img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.market-meta .deck {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.market-meta .deck img {
+  width: 22px;
+  height: 31px;
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
