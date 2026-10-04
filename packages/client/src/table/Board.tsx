@@ -8,6 +8,7 @@ import type { SeatInfo } from '@brass/server/src/protocol';
 import { linkPos, merchantPos, slotPos } from '../layout/layout';
 import { PLAYER_COLOR_HEX } from '../theme/colors';
 import { LinkPiece, ResourceStack, TilePiece } from './pieces';
+import type { BoardTargets } from '../turn/moveBuilder';
 
 /**
  * Сторона квадратного поля в мировых единицах (плоскость XZ, центр (0,0,0)).
@@ -46,22 +47,18 @@ function colorFor(seats: SeatInfo[], playerId: PlayerId): string {
   return seat ? PLAYER_COLOR_HEX[seat.color] : FALLBACK_COLOR;
 }
 
-/**
- * Цель подсветки варианта хода (Task 6, `ActionPanel`/`hud/actions.ts`
- * `ActionTarget`) — наведение на вариант в панели действий поднимает эту
- * цель сюда через `App.tsx`, чтобы игрок видел, куда лёг бы жетон/связь,
- * ДО подтверждения хода. `slot` — светящаяся рамка над клеткой; `links` —
- * полупрозрачные плашки-призраки над связями (может быть 1 или 2 для
- * второй ж/д связи).
- */
-export interface Highlight {
-  slot?: SlotId;
-  links?: LinkId[];
-}
-
 const HIGHLIGHT_PULSE_SPEED = 3;
 const HIGHLIGHT_PULSE_BASE = 0.55;
 const HIGHLIGHT_PULSE_AMPLITUDE = 0.35;
+/** Выбранная цель (уже кликнутая) светится ярче доступных. */
+const SELECTED_BOOST = 0.9;
+const TARGET_DIM = 0.6;
+
+function pulse(elapsed: number, selected: boolean): number {
+  const base =
+    HIGHLIGHT_PULSE_BASE + Math.sin(elapsed * HIGHLIGHT_PULSE_SPEED) * HIGHLIGHT_PULSE_AMPLITUDE;
+  return selected ? base + SELECTED_BOOST : base * TARGET_DIM;
+}
 
 /**
  * Светящаяся рамка над клеткой-целью хода: тонкое кольцо чуть выше жетона,
@@ -69,14 +66,20 @@ const HIGHLIGHT_PULSE_AMPLITUDE = 0.35;
  * по ref — без аллокаций на каждый кадр, см. constraints.md/task-6-brief.md
  * "no per-frame allocations").
  */
-export function HighlightSlot({ slot, color }: { slot: SlotId; color: string }): JSX.Element | null {
+export function HighlightSlot({
+  slot,
+  color,
+  selected = false,
+}: {
+  slot: SlotId;
+  color: string;
+  selected?: boolean;
+}): JSX.Element | null {
   const materialRef = useRef<MeshStandardMaterial>(null);
   useFrame(({ clock }) => {
     const mat = materialRef.current;
     if (!mat) return;
-    mat.emissiveIntensity =
-      HIGHLIGHT_PULSE_BASE +
-      Math.sin(clock.elapsedTime * HIGHLIGHT_PULSE_SPEED) * HIGHLIGHT_PULSE_AMPLITUDE;
+    mat.emissiveIntensity = pulse(clock.elapsedTime, selected);
   });
 
   let pos: [number, number, number];
@@ -103,14 +106,20 @@ export function HighlightSlot({ slot, color }: { slot: SlotId; color: string }):
 }
 
 /** Полупрозрачная плашка-призрак над связью-целью хода — тот же пульс эмиссии, что и HighlightSlot. */
-export function HighlightLink({ link, color }: { link: LinkId; color: string }): JSX.Element | null {
+export function HighlightLink({
+  link,
+  color,
+  selected = false,
+}: {
+  link: LinkId;
+  color: string;
+  selected?: boolean;
+}): JSX.Element | null {
   const materialRef = useRef<MeshStandardMaterial>(null);
   useFrame(({ clock }) => {
     const mat = materialRef.current;
     if (!mat) return;
-    mat.emissiveIntensity =
-      HIGHLIGHT_PULSE_BASE +
-      Math.sin(clock.elapsedTime * HIGHLIGHT_PULSE_SPEED) * HIGHLIGHT_PULSE_AMPLITUDE;
+    mat.emissiveIntensity = pulse(clock.elapsedTime, selected);
   });
 
   let pos: [number, number, number];
@@ -143,8 +152,8 @@ export interface BoardProps {
   view?: PlayerView;
   /** Цвета/имена игроков за столом — нужны, чтобы раскрасить жетоны/связи владельцем. */
   seats?: SeatInfo[];
-  /** Цель наведённого варианта хода из панели действий (Task 6) — см. `Highlight`. */
-  highlight?: Highlight | null;
+  /** Цели хода (ход кликом): доступные — приглушённым пульсом, выбранные — ярко. */
+  targets?: BoardTargets | null;
 }
 
 /** Стабильная пустая ссылка на случай отсутствующего `seats` — свежий `[]` на
@@ -155,10 +164,10 @@ const EMPTY_SEATS: SeatInfo[] = [];
  * `React.memo` (I4): `Board` рендерится внутри R3F `Canvas` и пересобирает
  * геометрию/материалы жетонов на каждый вызов — оборачиваем, чтобы он не
  * перерисовывался на изменения, не касающиеся его собственных пропов (см.
- * `Table.tsx`/`App.tsx`: `view`/`seats`/`highlight` передаются как стабильные
+ * `Table.tsx`/`App.tsx`: `view`/`seats`/`targets` передаются как стабильные
  * ссылки, меняющиеся только когда реально меняются).
  */
-export const Board = memo(function Board({ view, seats = EMPTY_SEATS, highlight }: BoardProps): JSX.Element {
+export const Board = memo(function Board({ view, seats = EMPTY_SEATS, targets }: BoardProps): JSX.Element {
   const texture = useTexture('/board.webp');
   const gl = useThree((state) => state.gl);
 
@@ -215,13 +224,23 @@ export const Board = memo(function Board({ view, seats = EMPTY_SEATS, highlight 
         </>
       )}
 
-      {view && highlight && (
+      {view && targets && (
         <>
-          {highlight.slot && (
-            <HighlightSlot slot={highlight.slot} color={colorFor(seats, view.me)} />
-          )}
-          {highlight.links?.map((link) => (
-            <HighlightLink key={link} link={link} color={colorFor(seats, view.me)} />
+          {targets.slots
+            .filter((slot) => !targets.selectedSlots.includes(slot))
+            .map((slot) => (
+              <HighlightSlot key={slot} slot={slot} color={colorFor(seats, view.me)} />
+            ))}
+          {targets.selectedSlots.map((slot) => (
+            <HighlightSlot key={`sel-${slot}`} slot={slot} color={colorFor(seats, view.me)} selected />
+          ))}
+          {targets.links
+            .filter((link) => !targets.selectedLinks.includes(link))
+            .map((link) => (
+              <HighlightLink key={link} link={link} color={colorFor(seats, view.me)} />
+            ))}
+          {targets.selectedLinks.map((link) => (
+            <HighlightLink key={`sel-${link}`} link={link} color={colorFor(seats, view.me)} selected />
           ))}
         </>
       )}

@@ -182,7 +182,7 @@ function processSale(
   return { ok: true, state: cur, events };
 }
 
-function processSales(
+export function processSales(
   state: GameState,
   player: PlayerId,
   sales: Sale[],

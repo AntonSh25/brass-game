@@ -2,7 +2,7 @@ import { createGame, legalActions, viewFor } from '@brass/engine';
 import type { Action, GameState, PlayerView } from '@brass/engine';
 import { describe, expect, test } from 'vitest';
 import { cardLabel } from '../src/hud/format';
-import { actionPanelTitle, describeAction, groupActions, rankPlayers } from '../src/hud/actions';
+import { actionPanelTitle, describeAction, rankPlayers } from '../src/hud/actions';
 
 // Слова, которые НЕ должны встречаться в русском описании действия «как
 // есть» — сырые латинские id отраслей/локаций/слотов (constraints.md:
@@ -15,31 +15,6 @@ function freshView(seed = 1): { state: GameState; view: PlayerView; me: string }
   const me = state.turnOrder[state.turnIndex]!;
   return { state, view: viewFor(state, me), me };
 }
-
-describe('groupActions', () => {
-  test('на старте партии содержит группы pass и loan', () => {
-    const { view, me } = freshView();
-    const actions = legalActions(view as unknown as GameState, me);
-    const menu = groupActions(actions, view);
-
-    expect(menu.find((g) => g.type === 'pass')).toBeDefined();
-    expect(menu.find((g) => g.type === 'loan')).toBeDefined();
-    for (const group of menu) {
-      expect(group.options.length).toBeGreaterThan(0);
-      expect(group.options.length).toBe(new Set(group.options.map((o) => o.key)).size);
-    }
-  });
-
-  test('для игрока не в свой ход legalActions пуст -> меню пустое (Review Focus 5)', () => {
-    const { state, me } = freshView();
-    const otherId = state.turnOrder.find((id) => id !== me)!;
-    const otherView = viewFor(state, otherId);
-    const actions = legalActions(otherView as unknown as GameState, otherId);
-
-    expect(actions).toHaveLength(0);
-    expect(groupActions(actions, otherView)).toHaveLength(0);
-  });
-});
 
 describe('describeAction', () => {
   test('build: непустая русская строка без латинских id отраслей', () => {
@@ -207,27 +182,6 @@ describe('describeAction', () => {
     expect(label).toContain(cardLabel(hand[0]!));
     expect(label).toContain(cardLabel(hand[1]!));
     expect(label).toContain(cardLabel(hand[2]!));
-  });
-
-  test('groupActions: pass содержит по одному варианту на каждую карту руки, каждый — со своей картой в подписи', () => {
-    const { view, me } = freshView();
-    const actions = legalActions(view as unknown as GameState, me);
-    const menu = groupActions(actions, view);
-    const passGroup = menu.find((g) => g.type === 'pass')!;
-    const hand = view.players.find((p) => p.id === me)!.hand!;
-    // Все ключи и целевые Action['card'] варианты уникальны (см. базовый тест
-    // groupActions выше) — здесь дополнительно проверяем, что подпись КАЖДОГО
-    // варианта содержит название именно ЕГО карты. Метки двух вариантов могут
-    // при этом случайно совпадать текстуально, если в руке оказались две
-    // физически разные, но одноимённые карты (например, две карты одной и той
-    // же локации/пары отраслей) — это не баг: такие карты неотличимы и в
-    // реальной игре.
-    expect(passGroup.options).toHaveLength(hand.length);
-    for (const option of passGroup.options) {
-      const action = option.action as Extract<Action, { type: 'pass' }>;
-      const card = hand.find((c) => c.id === action.card)!;
-      expect(option.label).toContain(cardLabel(card));
-    }
   });
 });
 
