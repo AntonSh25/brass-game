@@ -159,14 +159,7 @@ function clickSlot(state: BuilderState, slot: SlotId, ctx: BuilderCtx): BuilderS
 
 /** Равенство как мультимножеств (порядок не важен, повторы важны). */
 function sameMultiset<T>(a: readonly T[], b: readonly T[]): boolean {
-  if (a.length !== b.length) return false;
-  const rest = [...b];
-  return a.every((x) => {
-    const i = rest.indexOf(x);
-    if (i < 0) return false;
-    rest.splice(i, 1);
-    return true;
-  });
+  return a.length === b.length && containsMultiset(a, b);
 }
 
 function done(state: BuilderState, ctx: BuilderCtx): BuilderState {
@@ -322,5 +315,48 @@ export function boardTargets(state: BuilderState, ctx: BuilderCtx): BoardTargets
       return { ...boardTargets(state.back, ctx), ...draftSelection(state.draft) };
     default:
       return NO_TARGETS;
+  }
+}
+
+/** Можно ли в диалоге развития добавить ещё один жетон отрасли `industry` (есть вариант с таким набором). */
+export function developAddable(state: BuilderState, ctx: BuilderCtx, industry: Industry): boolean {
+  if (state.step !== 'develop' || state.selected.length >= 2) return false;
+  const wanted = [...state.selected, industry];
+  return developChoices(ctx.view, ctx.actions, state.card).some(
+    (a) => a.industries.length >= wanted.length && containsMultiset(a.industries, wanted),
+  );
+}
+
+function containsMultiset<T>(whole: readonly T[], part: readonly T[]): boolean {
+  const rest = [...whole];
+  return part.every((x) => {
+    const i = rest.indexOf(x);
+    if (i < 0) return false;
+    rest.splice(i, 1);
+    return true;
+  });
+}
+
+/** Подсказка «что делать дальше» для текущего шага. */
+export function stepHint(state: BuilderState): string {
+  switch (state.step) {
+    case 'idle':
+      return 'Выберите карту в руке';
+    case 'card':
+      return state.mode === 'build'
+        ? 'Кликните подсвеченный слот, чтобы строить, или выберите другое действие'
+        : 'Кликните подсвеченную связь';
+    case 'network-second':
+      return 'Кликните вторую связь или нажмите «Готово»';
+    case 'develop':
+      return 'Выберите до двух жетонов для развития';
+    case 'sell':
+      return state.sales.length === 0
+        ? 'Кликните свой жетон, чтобы продать'
+        : 'Кликните ещё жетон или нажмите «Готово»';
+    case 'scout':
+      return `Выберите ещё ${3 - state.cards.length} карт(ы) для сброса`;
+    case 'confirm':
+      return 'Проверьте ход и подтвердите';
   }
 }

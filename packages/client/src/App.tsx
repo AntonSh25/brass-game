@@ -1,18 +1,24 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { Calibrator } from './calibrate/Calibrator';
 import { ConnectionBanner } from './ConnectionBanner';
 import { DisplacedNotice } from './DisplacedNotice';
 import { ErrorBoundary } from './ErrorBoundary';
+import { ActionBar } from './hud/ActionBar';
 import { ActionPanel } from './hud/ActionPanel';
+import { ConfirmCard } from './hud/ConfirmCard';
+import { DevelopDialog } from './hud/DevelopDialog';
 import { Hand } from './hud/Hand';
 import { Log } from './hud/Log';
 import { Markets } from './hud/Markets';
 import { Players } from './hud/Players';
 import { Lobby } from './lobby/Lobby';
 import { Table } from './table/Table';
-import type { Highlight } from './table/Board';
+import { MovePopup, draftAnchor } from './table/MovePopup';
+import { isSlotId } from './table/hover';
+import { selectedCards } from './turn/moveBuilder';
+import { useMoveBuilder, type MoveBuilder } from './turn/useMoveBuilder';
 import { useConnection } from './net/useConnection';
-import type { ClientMsg, SeatInfo } from '@brass/server/src/protocol';
+import type { SeatInfo } from '@brass/server/src/protocol';
 import type { PlayerView } from '@brass/engine';
 
 function useHash(): string {
@@ -28,11 +34,10 @@ function useHash(): string {
 interface GameHudProps {
   view: PlayerView;
   seats: SeatInfo[];
-  send: (msg: ClientMsg) => void;
   error: string | undefined;
   errorSeq: number;
   connected: boolean;
-  onHighlight: (h: Highlight | null) => void;
+  builder: MoveBuilder;
 }
 
 /**
@@ -41,52 +46,100 @@ interface GameHudProps {
  * панели включают его обратно через CSS, см. `theme.css`):
  *   - `Players` — верхний левый угол;
  *   - `Markets` — верхний правый угол;
- *   - `Log` — нижний левый угол (не правый!), источник — `view.log` (M2:
- *     полная история партии от сервера, переживает F5 без своего состояния);
- *   - `Hand` — низ по центру, веер карт руки;
- *   - `ActionPanel` — правый нижний угол/правая сторона (Task 6): вкладки
- *     типов хода из `legalActions`, наведение на вариант поднимает
- *     `highlight` сюда, откуда он идёт в `Table`/`Board` для подсветки
- *     цели на 3D-поле.
+ *   - `Log` — нижний левый угол, источник — `view.log`;
+ *   - `Hand` + `ActionBar` — низ по центру: карты руки и действия
+ *     выбранной карты (ход кликом, `turn/moveBuilder.ts`);
+ *   - `DevelopDialog` / `ConfirmCard` — по центру, для шагов без цели на
+ *     поле (развитие, заём, пас, разведка); подтверждение хода с целью на
+ *     поле рисует `MovePopup` внутри сцены (см. `Game`);
+ *   - `ActionPanel` — правый нижний угол: чей ход, тост ошибки, итог.
  *
- * `React.memo` (I4, final-fix-brief.md): принимает `view`/`seats`/`send`/…
- * ПО ОТДЕЛЬНОСТИ, а не весь `UseConnection` целиком — тот объект пересоздаётся
- * на каждый рендер `App` (спред `{...state, ...}` в `useConnection`), так что
- * memo с ним в пропах было бы бессмысленно: он "меняется" каждый раз, даже
- * когда ничего из реально нужного HUD не изменилось.
+ * `React.memo` (I4): принимает `view`/`seats`/… ПО ОТДЕЛЬНОСТИ, а не весь
+ * `UseConnection` (тот пересоздаётся на каждый рендер `App`).
  */
 const GameHud = memo(function GameHud({
   view,
   seats,
-  send,
   error,
   errorSeq,
   connected,
-  onHighlight,
+  builder,
 }: GameHudProps): JSX.Element {
+  const { state, ctx, dispatch, availability, isMyTurn, submit } = builder;
+  const confirmInHud = state.step === 'confirm' && draftAnchor(state.draft) === null;
   return (
     <>
       <Players view={view} seats={seats} />
       <Markets view={view} />
       <Log log={view.log} seats={seats} />
-      <Hand view={view} />
-      <ActionPanel
+      {isMyTurn && <ActionBar state={state} availability={availability} dispatch={dispatch} />}
+      <Hand
         view={view}
-        seats={seats}
-        send={send}
-        error={error}
-        errorSeq={errorSeq}
-        connected={connected}
-        onHighlight={onHighlight}
+        selected={selectedCards(state)}
+        onSelect={isMyTurn ? (card) => dispatch({ t: 'selectCard', card }) : undefined}
       />
+      {state.step === 'develop' && <DevelopDialog state={state} ctx={ctx} dispatch={dispatch} />}
+      {confirmInHud && state.step === 'confirm' && (
+        <div className="hud-panel hud-confirm">
+          <ConfirmCard state={state} view={view} connected={connected} dispatch={dispatch} submit={submit} />
+        </div>
+      )}
+      <ActionPanel view={view} seats={seats} error={error} errorSeq={errorSeq} />
     </>
   );
 });
 
+interface GameProps {
+  conn: ReturnType<typeof useConnection>;
+  view: PlayerView;
+}
+
+/** Партия: 3D-стол, HUD и сборщик хода кликом (хук нужен только при наличии `view`). */
+function Game({ conn, view }: GameProps): JSX.Element {
+  const connected = conn.status === 'open';
+  const builder = useMoveBuilder(view, conn.send, connected);
+  const { state, dispatch, targets, submit } = builder;
+
+  const onPick = useCallback(
+    (id: string) => dispatch(isSlotId(id) ? { t: 'clickSlot', slot: id } : { t: 'clickLink', link: id }),
+    [dispatch],
+  );
+
+  const anchor = state.step === 'confirm' ? draftAnchor(state.draft) : null;
+  const popup =
+    state.step === 'confirm' && anchor ? (
+      <MovePopup at={anchor}>
+        <ConfirmCard state={state} view={view} connected={connected} dispatch={dispatch} submit={submit} />
+      </MovePopup>
+    ) : null;
+
+  return (
+    <Table
+      view={view}
+      seats={conn.seats}
+      targets={builder.isMyTurn ? targets : null}
+      onPick={onPick}
+      popup={popup}
+      presence={conn.presence}
+      me={conn.me}
+      send={conn.send}
+      hud={
+        <GameHud
+          view={view}
+          seats={conn.seats}
+          error={conn.error}
+          errorSeq={conn.errorSeq}
+          connected={connected}
+          builder={builder}
+        />
+      }
+    />
+  );
+}
+
 export default function App(): JSX.Element {
   const conn = useConnection();
   const hash = useHash();
-  const [highlight, setHighlight] = useState<Highlight | null>(null);
 
   if (hash === '#calibrate') {
     return <Calibrator />;
@@ -94,8 +147,6 @@ export default function App(): JSX.Element {
   if (conn.displaced) {
     return <DisplacedNotice onTakeOver={conn.takeOver} />;
   }
-
-  const connected = conn.status === 'open';
 
   if (!conn.view) {
     return (
@@ -108,25 +159,7 @@ export default function App(): JSX.Element {
   return (
     <ErrorBoundary>
       <ConnectionBanner status={conn.status} />
-      <Table
-        view={conn.view}
-        seats={conn.seats}
-        highlight={highlight}
-        presence={conn.presence}
-        me={conn.me}
-        send={conn.send}
-        hud={
-          <GameHud
-            view={conn.view}
-            seats={conn.seats}
-            send={conn.send}
-            error={conn.error}
-            errorSeq={conn.errorSeq}
-            connected={connected}
-            onHighlight={setHighlight}
-          />
-        }
-      />
+      <Game conn={conn} view={conn.view} />
     </ErrorBoundary>
   );
 }

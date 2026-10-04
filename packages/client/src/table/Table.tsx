@@ -13,7 +13,9 @@ import type { PlayerView } from '@brass/engine';
 import type { ClientMsg, SeatInfo } from '@brass/server/src/protocol';
 import type { PresenceStore } from '../net/presenceStore';
 import { throttle } from '../net/throttle';
-import { Board, type Highlight } from './Board';
+import { Board } from './Board';
+import { isClickNotDrag, pickTarget } from './pick';
+import type { BoardTargets } from '../turn/moveBuilder';
 import { stepTowards } from './cameraMotion';
 import { DEFAULT_CAMERA_PRESET, TOP_CAMERA_PRESET, type CameraPreset } from './cameraPresets';
 import { Cursors } from './Cursors';
@@ -117,8 +119,12 @@ export interface TableProps {
   view?: PlayerView;
   /** Цвета/имена игроков за столом — для раскраски фишек по владельцу. */
   seats?: SeatInfo[];
-  /** Цель наведённого варианта хода из панели действий (Task 6) — передаётся в `Board`. */
-  highlight?: Highlight | null;
+  /** Цели хода (ход кликом) — подсветка на `Board` и кандидаты для клика. */
+  targets?: BoardTargets | null;
+  /** Клик (не перетаскивание камеры) по одной из `targets` — id слота или связи. */
+  onPick?: (id: string) => void;
+  /** 3D-дополнения хода, рендерятся внутри `Canvas` (например, `MovePopup` у цели). */
+  popup?: ReactNode;
   /** Присутствие игроков (Task 7): курсор/наведение каждого — отдельное хранилище (I4, presenceStore.ts). */
   presence?: PresenceStore;
   /** `id` текущего игрока — свой курсор не рисуем (`Cursors`). */
@@ -144,7 +150,18 @@ export interface TableProps {
  * доходит). `hover` вычисляет чистая `hoverTarget()`. Курсоры/наведение
  * соперников рисует `Cursors`.
  */
-export function Table({ children, hud, view, seats, highlight, presence, me, send }: TableProps): JSX.Element {
+export function Table({
+  children,
+  hud,
+  view,
+  seats,
+  targets,
+  onPick,
+  popup,
+  presence,
+  me,
+  send,
+}: TableProps): JSX.Element {
   const controlsRef = useRef<OrbitControlsHandle>(null);
   const presetRef = useRef<CameraPreset>(DEFAULT_CAMERA_PRESET);
   const animatingRef = useRef(false);
@@ -168,6 +185,22 @@ export function Table({ children, hud, view, seats, highlight, presence, me, sen
 
   function handlePointerLeave(): void {
     sendPresence(null, null);
+  }
+
+  // Ход кликом: экранная точка нажатия — чтобы отличить клик от поворота камеры.
+  const downRef = useRef<{ x: number; y: number } | null>(null);
+
+  function handlePointerDown(event: ThreeEvent<PointerEvent>): void {
+    downRef.current = { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY };
+  }
+
+  function handleClick(event: ThreeEvent<MouseEvent>): void {
+    const down = downRef.current;
+    downRef.current = null;
+    if (!onPick || !targets || !down) return;
+    if (!isClickNotDrag(down, { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY })) return;
+    const id = pickTarget([event.point.x, 0, event.point.z], targets);
+    if (id) onPick(id);
   }
 
   useEffect(() => {
@@ -219,7 +252,7 @@ export function Table({ children, hud, view, seats, highlight, presence, me, sen
         </mesh>
 
         <Suspense fallback={null}>
-          <Board view={view} seats={seats} highlight={highlight} />
+          <Board view={view} seats={seats} targets={targets} />
         </Suspense>
 
         {presence && seats && <Cursors presence={presence} seats={seats} me={me} />}
@@ -231,6 +264,8 @@ export function Table({ children, hud, view, seats, highlight, presence, me, sen
           rotation={[-Math.PI / 2, 0, 0]}
           onPointerMove={handlePointerMove}
           onPointerLeave={handlePointerLeave}
+          onPointerDown={handlePointerDown}
+          onClick={handleClick}
         >
           <planeGeometry args={[TABLE_SIZE, TABLE_SIZE]} />
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -247,6 +282,7 @@ export function Table({ children, hud, view, seats, highlight, presence, me, sen
         />
         <CameraRig controlsRef={controlsRef} presetRef={presetRef} animatingRef={animatingRef} />
 
+        {popup}
         {children}
       </Canvas>
 

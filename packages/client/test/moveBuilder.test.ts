@@ -4,6 +4,8 @@ import { describe, expect, test } from 'vitest';
 import {
   IDLE,
   boardTargets,
+  developAddable,
+  stepHint,
   reduceBuilder,
   syncWithView,
   type BuilderCtx,
@@ -248,4 +250,29 @@ test('reset из любого шага → idle', () => {
   const { ctx, hand } = ctxFor();
   const s = run(ctx, [{ t: 'selectCard', card: hand[0]! }, { t: 'mode', mode: 'develop' }, { t: 'reset' }]);
   expect(s).toEqual(IDLE);
+});
+
+describe('подсказки и развитие', () => {
+  test('stepHint по-русски для каждого шага с картой', () => {
+    const { ctx, hand } = ctxFor();
+    const states: BuilderState[] = [
+      run(ctx, [{ t: 'selectCard', card: hand[0]! }]),
+      run(ctx, [{ t: 'selectCard', card: hand[0]! }, { t: 'mode', mode: 'network' }]),
+      run(ctx, [{ t: 'selectCard', card: hand[0]! }, { t: 'mode', mode: 'develop' }]),
+      run(ctx, [{ t: 'selectCard', card: hand[0]! }, { t: 'mode', mode: 'sell' }]),
+      run(ctx, [{ t: 'selectCard', card: hand[0]! }, { t: 'mode', mode: 'scout' }]),
+    ];
+    for (const s of states) expect(stepHint(s)).toMatch(/[а-я]/);
+    expect(stepHint(IDLE)).toMatch(/карт/);
+  });
+
+  test('developAddable: отрасль нельзя добавить, если нет варианта развития с таким набором', () => {
+    const { ctx, hand } = ctxFor();
+    const s = run(ctx, [{ t: 'selectCard', card: hand[0]! }, { t: 'mode', mode: 'develop' }]);
+    const choices = developChoices(ctx.view, ctx.actions, hand[0]!);
+    const single = choices.find((c) => c.industries.length === 1)!.industries[0]!;
+    expect(developAddable(s, ctx, single)).toBe(true);
+    const full = run(ctx, [{ t: 'addIndustry', industry: single }, { t: 'addIndustry', industry: single }], s);
+    expect(developAddable(full, ctx, single)).toBe(false);
+  });
 });
