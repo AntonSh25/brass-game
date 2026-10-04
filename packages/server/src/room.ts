@@ -3,7 +3,7 @@ import { apply, createGame, validate, viewFor as engineViewFor } from '@brass/en
 import type { Action, GameEvent, GameState, PlayerId, PlayerView } from '@brass/engine';
 import type { PlayerColor, SeatInfo } from './protocol';
 
-const DEFAULT_COLORS: PlayerColor[] = ['red', 'blue', 'green', 'yellow'];
+const DEFAULT_COLORS: PlayerColor[] = ['red', 'blue', 'purple', 'yellow'];
 
 interface Seat {
   id: PlayerId;
