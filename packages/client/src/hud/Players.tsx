@@ -1,5 +1,6 @@
 import type { PlayerView } from '@brass/engine';
 import type { SeatInfo } from '@brass/server/src/protocol';
+import { useTicker } from '../anim/hooks';
 import { incomeLevelLabel } from './format';
 import { PLAYER_COLOR_HEX } from '../theme/colors';
 
@@ -8,9 +9,18 @@ export interface PlayersProps {
   seats: SeatInfo[];
 }
 
+/** Число, плавно докручивающееся до нового значения (деньги, ОП). */
+function Ticker({ value }: { value: number }): JSX.Element {
+  return <>{useTicker(value)}</>;
+}
+
 /** HUD-панель «Игроки»: имя, цвет, деньги, доход, ОП, карты в руке, отметка текущего хода и офлайн. */
 export function Players({ view, seats }: PlayersProps): JSX.Element {
   const currentPlayerId = view.turnOrder[view.turnIndex];
+  // Кто сделал последний ход: его карточка коротко вспыхивает. Ключ строки с
+  // длиной журнала перемонтирует её на каждый новый ход и перезапускает CSS-анимацию.
+  const lastActor = [...view.log].reverse().find((e) => e.type === 'action');
+  const lastActorId = lastActor && lastActor.type === 'action' ? lastActor.player : null;
 
   return (
     <div className="hud-panel hud-players">
@@ -19,8 +29,15 @@ export function Players({ view, seats }: PlayersProps): JSX.Element {
         {view.players.map((p) => {
           const seat = seats.find((s) => s.id === p.id);
           const isTurn = p.id === currentPlayerId;
+          const justActed = p.id === lastActorId;
+          const className = [isTurn ? 'current-turn' : '', justActed ? 'just-acted' : '']
+            .filter(Boolean)
+            .join(' ');
           return (
-            <li key={p.id} className={isTurn ? 'current-turn' : undefined}>
+            <li
+              key={justActed ? `${p.id}-${view.log.length}` : p.id}
+              className={className || undefined}
+            >
               <span
                 className="swatch"
                 style={{ background: seat ? PLAYER_COLOR_HEX[seat.color] : undefined }}
@@ -29,9 +46,13 @@ export function Players({ view, seats }: PlayersProps): JSX.Element {
               {isTurn && <span className="badge turn">ход</span>}
               {seat && !seat.connected && <span className="badge">офлайн</span>}
               <span className="player-stats">
-                <span>£{p.money}</span>
+                <span>
+                  £<Ticker value={p.money} />
+                </span>
                 <span>Доход {incomeLevelLabel(p.incomePos)}</span>
-                <span>ОП {p.vp}</span>
+                <span>
+                  ОП <Ticker value={p.vp} />
+                </span>
                 <span>Карт: {p.handCount}</span>
               </span>
             </li>

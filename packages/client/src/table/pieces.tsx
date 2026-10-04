@@ -1,8 +1,10 @@
 import { useTexture } from '@react-three/drei';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useRef } from 'react';
+import type { Group } from 'three';
 import { SRGBColorSpace, type Texture } from 'three';
 import type { Era, LinkId, PlacedTile, SlotId } from '@brass/engine';
 import type { PlayerColor } from '@brass/server/src/protocol';
+import { useAppear, useChangeAnimation } from '../anim/hooks';
 import { linkArt, tileArt } from '../art/art';
 import { linkPos, slotPos } from '../layout/layout';
 
@@ -15,6 +17,12 @@ const TILE_WIDTH = 0.42;
 const TILE_HEIGHT = 0.05;
 const TILE_DEPTH = 0.42;
 const TILE_FLIPPED_SIDE = '#1b140c';
+
+/** Анимации фишек (мс) и высота, с которой опускается новый жетон. */
+const TILE_DROP_MS = 350;
+const TILE_DROP_HEIGHT = 0.6;
+const TILE_FLIP_MS = 400;
+const LINK_GROW_MS = 300;
 
 /** Текстура арта в sRGB (иначе цвета жетонов выглядят выцветшими). */
 function useArt(url: string): Texture {
@@ -94,6 +102,8 @@ export interface TilePieceProps {
   color: string;
   /** Цвет владельца как id набора арта (tiles/<color>/...). */
   playerColor: PlayerColor;
+  /** Анимировать появление (жетон построен после входа в партию). */
+  animate?: boolean;
 }
 
 /**
@@ -101,8 +111,26 @@ export interface TilePieceProps {
  * после переворота — оборот с ОП и доходом), борта — цвет владельца (у
  * перевёрнутого — тёмные). Ресурсы (кубы/бочки) лежат поверх лица.
  */
-export function TilePiece({ slot, tile, color, playerColor }: TilePieceProps): JSX.Element | null {
-  const texture = useArt(tileArt(playerColor, tile.industry, tile.level, tile.flipped ? 'back' : 'front'));
+export function TilePiece({
+  slot,
+  tile,
+  color,
+  playerColor,
+  animate = false,
+}: TilePieceProps): JSX.Element | null {
+  const texture = useArt(
+    tileArt(playerColor, tile.industry, tile.level, tile.flipped ? 'back' : 'front'),
+  );
+  const dropRef = useRef<Group>(null);
+  const flipRef = useRef<Group>(null);
+  // Новый жетон опускается на слот; перевёрнутый — проворачивается вокруг
+  // своей длинной оси (сначала виден тёмный низ, затем оборот с артом).
+  useAppear(animate, TILE_DROP_MS, (k) => {
+    if (dropRef.current) dropRef.current.position.y = (1 - k) * TILE_DROP_HEIGHT;
+  });
+  useChangeAnimation(tile.flipped, TILE_FLIP_MS, (k) => {
+    if (flipRef.current) flipRef.current.rotation.z = Math.PI * (1 - k);
+  });
   // I6 (final-fix-brief.md): `slotPos` бросает исключение, если для `slot`
   // нет координат в разметке поля — пропускаем ЭТОТ жетон и логируем,
   // остальное поле продолжает рисоваться.
@@ -119,20 +147,28 @@ export function TilePiece({ slot, tile, color, playerColor }: TilePieceProps): J
 
   return (
     <group position={pos}>
-      <mesh position={[0, TILE_HEIGHT / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[TILE_WIDTH, TILE_HEIGHT, TILE_DEPTH]} />
-        {/* Порядок граней box: +x, −x, +y (верх — арт), −y, +z, −z. */}
-        <meshStandardMaterial attach="material-0" color={side} roughness={0.7} />
-        <meshStandardMaterial attach="material-1" color={side} roughness={0.7} />
-        <meshStandardMaterial attach="material-2" map={texture} roughness={0.55} />
-        <meshStandardMaterial attach="material-3" color={side} roughness={0.7} />
-        <meshStandardMaterial attach="material-4" color={side} roughness={0.7} />
-        <meshStandardMaterial attach="material-5" color={side} roughness={0.7} />
-      </mesh>
+      <group ref={dropRef}>
+        <group ref={flipRef} position={[0, TILE_HEIGHT / 2, 0]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[TILE_WIDTH, TILE_HEIGHT, TILE_DEPTH]} />
+            {/* Порядок граней box: +x, −x, +y (верх — арт), −y, +z, −z. */}
+            <meshStandardMaterial attach="material-0" color={side} roughness={0.7} />
+            <meshStandardMaterial attach="material-1" color={side} roughness={0.7} />
+            <meshStandardMaterial attach="material-2" map={texture} roughness={0.55} />
+            <meshStandardMaterial attach="material-3" color={side} roughness={0.7} />
+            <meshStandardMaterial attach="material-4" color={side} roughness={0.7} />
+            <meshStandardMaterial attach="material-5" color={side} roughness={0.7} />
+          </mesh>
+        </group>
 
-      {!tile.flipped && resourceKind && tile.resources > 0 && (
-        <ResourceStack kind={resourceKind} count={tile.resources} at={[0.06, topY + 0.035, 0.08]} />
-      )}
+        {!tile.flipped && resourceKind && tile.resources > 0 && (
+          <ResourceStack
+            kind={resourceKind}
+            count={tile.resources}
+            at={[0.06, topY + 0.035, 0.08]}
+          />
+        )}
+      </group>
     </group>
   );
 }
@@ -143,6 +179,8 @@ export interface LinkPieceProps {
   color: string;
   /** Цвет владельца как id набора арта. */
   playerColor: PlayerColor;
+  /** Анимировать появление (связь проложена после входа в партию). */
+  animate?: boolean;
   /** Текущая эпоха партии: связи предыдущей эпохи снимаются с поля при её
    * окончании (см. era.ts startRailEra), поэтому все связи во `view.links`
    * построены в текущую эпоху — era одна на все LinkPiece. */
@@ -154,8 +192,18 @@ const LINK_HEIGHT = 0.04;
 const LINK_DEPTH = 0.24;
 
 /** Жетон связи: плашка, повёрнутая по направлению связи, сверху — арт баржи (каналы) или паровоза (ж/д). */
-export function LinkPiece({ link, color, playerColor, era }: LinkPieceProps): JSX.Element | null {
+export function LinkPiece({
+  link,
+  color,
+  playerColor,
+  era,
+  animate = false,
+}: LinkPieceProps): JSX.Element | null {
   const texture = useArt(linkArt(playerColor, era));
+  const growRef = useRef<Group>(null);
+  useAppear(animate, LINK_GROW_MS, (k) => {
+    growRef.current?.scale.setScalar(Math.max(0.001, k));
+  });
   // I6: тот же guard, что и в TilePiece — не рушить рендер всей доски.
   let pos: [number, number, number];
   let angle: number;
@@ -168,15 +216,17 @@ export function LinkPiece({ link, color, playerColor, era }: LinkPieceProps): JS
 
   return (
     <group position={pos} rotation={[0, angle, 0]}>
-      <mesh position={[0, LINK_HEIGHT / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[LINK_WIDTH, LINK_HEIGHT, LINK_DEPTH]} />
-        <meshStandardMaterial attach="material-0" color={color} roughness={0.7} />
-        <meshStandardMaterial attach="material-1" color={color} roughness={0.7} />
-        <meshStandardMaterial attach="material-2" map={texture} roughness={0.55} />
-        <meshStandardMaterial attach="material-3" color={color} roughness={0.7} />
-        <meshStandardMaterial attach="material-4" color={color} roughness={0.7} />
-        <meshStandardMaterial attach="material-5" color={color} roughness={0.7} />
-      </mesh>
+      <group ref={growRef}>
+        <mesh position={[0, LINK_HEIGHT / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[LINK_WIDTH, LINK_HEIGHT, LINK_DEPTH]} />
+          <meshStandardMaterial attach="material-0" color={color} roughness={0.7} />
+          <meshStandardMaterial attach="material-1" color={color} roughness={0.7} />
+          <meshStandardMaterial attach="material-2" map={texture} roughness={0.55} />
+          <meshStandardMaterial attach="material-3" color={color} roughness={0.7} />
+          <meshStandardMaterial attach="material-4" color={color} roughness={0.7} />
+          <meshStandardMaterial attach="material-5" color={color} roughness={0.7} />
+        </mesh>
+      </group>
     </group>
   );
 }

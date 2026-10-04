@@ -571,3 +571,16 @@ button.hand-card.wild {
   border-radius: 2px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
+
+.hud-players li.just-acted {
+  animation: just-acted 1.2s ease-out;
+}
+
+@keyframes just-acted {
+  0% {
+    background: rgba(176, 141, 87, 0.55);
+  }
+  100% {
+    background: transparent;
+  }
+}

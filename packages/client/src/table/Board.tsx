@@ -8,6 +8,7 @@ import type { PlayerColor, SeatInfo } from '@brass/server/src/protocol';
 import { linkPos, merchantPos, slotPos } from '../layout/layout';
 import { PLAYER_COLOR_HEX } from '../theme/colors';
 import { LinkPiece, ResourceStack, TilePiece } from './pieces';
+import { appearedLater } from '../anim/ease';
 import type { BoardTargets } from '../turn/moveBuilder';
 
 /**
@@ -178,6 +179,12 @@ export const Board = memo(function Board({
   targets,
 }: BoardProps): JSX.Element {
   const texture = useTexture('/board.webp');
+  // Жетоны/связи первого отрисованного view появляются без анимации (вход,
+  // переподключение); анимируются только построенные после.
+  const initialIds = useRef<ReadonlySet<string> | null>(null);
+  if (view && initialIds.current === null) {
+    initialIds.current = new Set([...Object.keys(view.tiles), ...Object.keys(view.links)]);
+  }
   const gl = useThree((state) => state.gl);
 
   useEffect(() => {
@@ -216,6 +223,7 @@ export const Board = memo(function Board({
                 tile={tile}
                 color={colorFor(seats, tile.owner)}
                 playerColor={artColorFor(seats, tile.owner)}
+                animate={appearedLater(initialIds.current, slot)}
               />
             </Suspense>
           ))}
@@ -226,6 +234,7 @@ export const Board = memo(function Board({
                 link={linkId}
                 color={colorFor(seats, owner)}
                 playerColor={artColorFor(seats, owner)}
+                animate={appearedLater(initialIds.current, linkId)}
                 era={view.era}
               />
             </Suspense>

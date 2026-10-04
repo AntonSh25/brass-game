@@ -231,7 +231,7 @@ export function applySell(
     type: 'action',
     player,
     action,
-    text: `${player}: продаёт ${action.sales.map((s) => describeSale(s, state)).join('; ')}`,
+    text: `${player}: продаёт: ${action.sales.map((s) => describeSale(s, state)).join('; ')}`,
   };
 
   return { state: r.state, events: [actionEvent, ...r.events] };
