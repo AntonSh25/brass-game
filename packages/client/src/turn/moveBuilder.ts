@@ -35,6 +35,8 @@ export type BuilderEvent =
   | { t: 'replaceDraft'; action: Action }
   | { t: 'done' }
   | { t: 'back' }
+  /** Клик по полю мимо целей: закрывает подтверждение, но не снимает выбранную карту. */
+  | { t: 'miss' }
   | { t: 'reset' };
 
 export interface BuilderCtx {
@@ -224,6 +226,8 @@ export function reduceBuilder(state: BuilderState, event: BuilderEvent, ctx: Bui
       return IDLE;
     case 'back':
       return back(state);
+    case 'miss':
+      return state.step === 'confirm' ? state.back : state;
     case 'selectCard':
       return selectCard(state, event.card);
     case 'mode': {

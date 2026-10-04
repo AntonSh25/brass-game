@@ -105,6 +105,8 @@ function Game({ conn, view }: GameProps): JSX.Element {
     [dispatch],
   );
 
+  const onMiss = useCallback(() => dispatch({ t: 'miss' }), [dispatch]);
+
   const anchor = state.step === 'confirm' ? draftAnchor(state.draft) : null;
   const popup =
     state.step === 'confirm' && anchor ? (
@@ -119,6 +121,7 @@ function Game({ conn, view }: GameProps): JSX.Element {
       seats={conn.seats}
       targets={builder.isMyTurn ? targets : null}
       onPick={onPick}
+      onMiss={onMiss}
       popup={popup}
       presence={conn.presence}
       me={conn.me}

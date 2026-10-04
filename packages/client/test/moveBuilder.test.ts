@@ -281,3 +281,19 @@ test('stepHint разведки с тремя картами предлагае�
   expect(stepHint({ step: 'scout', cards: ['a', 'b', 'c'] })).toMatch(/Готово/);
   expect(stepHint({ step: 'scout', cards: ['a'] })).toMatch(/ещё 2/);
 });
+
+describe('клик мимо целей', () => {
+  test('из подтверждения — шаг назад к выбору цели', () => {
+    const { ctx, hand } = ctxFor();
+    const card = buildableCard(ctx, hand);
+    const [slot] = [...buildTargets(ctx.actions, card).keys()];
+    const s = run(ctx, [{ t: 'selectCard', card }, { t: 'clickSlot', slot: slot! }, { t: 'miss' }]);
+    expect(s).toEqual({ step: 'card', card, mode: 'build' });
+  });
+
+  test('при выборе цели промах не снимает карту', () => {
+    const { ctx, hand } = ctxFor();
+    const s = run(ctx, [{ t: 'selectCard', card: hand[0]! }]);
+    expect(reduceBuilder(s, { t: 'miss' }, ctx)).toBe(s);
+  });
+});

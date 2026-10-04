@@ -123,6 +123,8 @@ export interface TableProps {
   targets?: BoardTargets | null;
   /** Клик (не перетаскивание камеры) по одной из `targets` — id слота или связи. */
   onPick?: (id: string) => void;
+  /** Клик (не перетаскивание) по столу мимо всех `targets`. */
+  onMiss?: () => void;
   /** 3D-дополнения хода, рендерятся внутри `Canvas` (например, `MovePopup` у цели). */
   popup?: ReactNode;
   /** Присутствие игроков (Task 7): курсор/наведение каждого — отдельное хранилище (I4, presenceStore.ts). */
@@ -157,6 +159,7 @@ export function Table({
   seats,
   targets,
   onPick,
+  onMiss,
   popup,
   presence,
   me,
@@ -201,6 +204,7 @@ export function Table({
     if (!isClickNotDrag(down, { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY })) return;
     const id = pickTarget([event.point.x, 0, event.point.z], targets);
     if (id) onPick(id);
+    else onMiss?.();
   }
 
   useEffect(() => {
