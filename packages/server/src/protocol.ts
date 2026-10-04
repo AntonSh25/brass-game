@@ -1,6 +1,6 @@
 import type { Action, GameEvent, PlayerView } from '@brass/engine';
 
-export type PlayerColor = 'red' | 'blue' | 'green' | 'yellow';
+export type PlayerColor = 'red' | 'blue' | 'purple' | 'yellow';
 
 export interface SeatInfo {
   id: string;

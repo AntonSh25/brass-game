@@ -303,3 +303,17 @@ test('heartbeat (M4): живой клиент (авто-pong на уровне �
     await short.close();
   }
 });
+
+test('цвет: устаревший green → error, соединение живо; purple принимается', async () => {
+  const a = await TestClient.connect(url);
+  a.send({ t: 'create', name: 'Алиса' });
+  await a.nextOfType('joined');
+  await a.nextOfType('lobby');
+
+  a.send({ t: 'color', color: 'green' } as unknown as ClientMsg);
+  await a.nextOfType('error');
+
+  a.send({ t: 'color', color: 'purple' } as unknown as ClientMsg);
+  const lobby = await a.nextOfType('lobby');
+  expect(lobby.seats[0]!.color).toBe('purple');
+});

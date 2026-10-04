@@ -4,3 +4,4 @@ dist/
 coverage/
 .venv/
 .superpowers/
+tools/slice-assets/contact-sheet.png

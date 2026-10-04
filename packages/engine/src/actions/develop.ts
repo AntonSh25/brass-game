@@ -72,7 +72,7 @@ export function applyDevelop(
     type: 'action',
     player,
     action,
-    text: `${player}: модернизирует (${action.industries.join(', ')})`,
+    text: `${player}: модернизирует (${action.industries.map((i) => INDUSTRY_NAMES[i]).join(', ')})`,
   };
 
   return { state: cur, events: [actionEvent, ...events] };

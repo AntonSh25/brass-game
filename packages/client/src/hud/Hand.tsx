@@ -1,4 +1,5 @@
 import type { CardId, PlayerView } from '@brass/engine';
+import { cardArt } from '../art/art';
 import { cardLabel } from './format';
 
 export interface HandProps {
@@ -28,13 +29,23 @@ export function Hand({ view, selected = [], onSelect }: HandProps): JSX.Element 
         const raise = Math.abs(offset) * FAN_ARC_RAISE_PX - (isSelected ? SELECTED_RAISE_PX : 0);
         const className = ['hand-card', isWild ? 'wild' : '', isSelected ? 'selected' : ''].filter(Boolean).join(' ');
         const style = { transform: `rotate(${offset * FAN_STEP_DEG}deg) translateY(${raise}px)` };
+        const label = cardLabel(card);
+        const face = <img src={cardArt(card)} alt={label} draggable={false} />;
         return onSelect ? (
-          <button key={card.id} type="button" className={className} style={style} onClick={() => onSelect(card.id)}>
-            {cardLabel(card)}
+          <button
+            key={card.id}
+            type="button"
+            className={className}
+            style={style}
+            title={label}
+            aria-label={label}
+            onClick={() => onSelect(card.id)}
+          >
+            {face}
           </button>
         ) : (
-          <div key={card.id} className={className} style={style}>
-            {cardLabel(card)}
+          <div key={card.id} className={className} style={style} title={label}>
+            {face}
           </div>
         );
       })}

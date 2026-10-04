@@ -30,7 +30,7 @@ test('setColor после старта — ошибка «Игра уже нач
   const a = r.addPlayer('Алиса');
   r.addPlayer('Боб');
   expect(r.start(a.id)).toMatchObject({ ok: true });
-  const result = r.setColor(a.id, 'green');
+  const result = r.setColor(a.id, 'purple');
   expect(result).toMatchObject({ ok: false, reason: 'Игра уже началась' });
 });
 

@@ -1,0 +1,52 @@
+{
+  "tokens": {
+    "pageColors": { "yellow": [1, 2], "red": [3, 4], "purple": [5, 6], "blue": [7, 8] },
+    "x0": 55, "cellW": 220.43, "cols": 7, "inset": 6,
+    "rowsY": [78, 354, 630, 906, 1182, 1458, 1734], "rowH": 221,
+    "linkRowY": 2022, "linkRowH": 103,
+    "frontLayout": [
+      ["cotton-1", "cotton-1", "cotton-1", "cotton-2", "cotton-2", "cotton-3", "cotton-3"],
+      ["cotton-3", "cotton-4", "cotton-4", "cotton-4", "coal-1", "coal-2", "coal-2"],
+      ["coal-3", "coal-3", "coal-4", "coal-4", "iron-1", "iron-2", "iron-3"],
+      ["iron-4", "pottery-1", "pottery-2", "pottery-3", "pottery-4", "pottery-5", "brewery-1"],
+      ["brewery-1", "brewery-2", "brewery-2", "brewery-3", "brewery-3", "brewery-4", "manufacturer-1"],
+      ["manufacturer-2", "manufacturer-2", "manufacturer-3", "manufacturer-4", "manufacturer-5", "manufacturer-5", "manufacturer-6"],
+      ["manufacturer-7", "manufacturer-8", "manufacturer-8", null, null, null, null]
+    ],
+    "frontLink": "rail",
+    "backLink": "canal"
+  },
+  "cards": {
+    "x0": 76, "x1": 1577, "y0": 118, "y1": 2221, "inset": 5,
+    "cells": {
+      "loc-birmingham": [1, 0, 0],
+      "loc-burton-on-trent": [1, 1, 0],
+      "loc-cannock": [1, 1, 2],
+      "loc-coalbrookdale": [1, 2, 1],
+      "loc-dudley": [2, 0, 1],
+      "loc-kidderminster": [2, 1, 0],
+      "loc-nuneaton": [2, 1, 2],
+      "loc-redditch": [2, 2, 0],
+      "loc-stafford": [2, 2, 1],
+      "loc-coventry": [3, 0, 0],
+      "loc-tamworth": [3, 1, 0],
+      "loc-walsall": [3, 1, 1],
+      "loc-wolverhampton": [3, 1, 2],
+      "loc-worcester": [3, 2, 1],
+      "loc-leek": [5, 2, 2],
+      "loc-stoke-on-trent": [6, 0, 1],
+      "loc-stone": [6, 1, 1],
+      "loc-uttoxeter": [6, 2, 0],
+      "loc-belper": [7, 2, 0],
+      "loc-derby": [7, 2, 2],
+      "ind-coal": [4, 0, 0],
+      "ind-iron": [4, 0, 2],
+      "ind-brewery": [5, 0, 0],
+      "ind-pottery": [5, 1, 0],
+      "ind-cotton+manufacturer": [7, 0, 0],
+      "wild-location": [5, 1, 1],
+      "wild-industry": [5, 2, 0],
+      "back": [11, 0, 0]
+    }
+  }
+}

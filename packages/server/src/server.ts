@@ -28,7 +28,7 @@ function sendError(ws: WebSocket, reason: string): void {
   send(ws, { t: 'error', reason });
 }
 
-const VALID_COLORS: readonly PlayerColor[] = ['red', 'blue', 'green', 'yellow'];
+const VALID_COLORS: readonly PlayerColor[] = ['red', 'blue', 'purple', 'yellow'];
 
 function isPointerTuple(x: unknown): x is [number, number, number] {
   return Array.isArray(x) && x.length === 3 && x.every((n) => typeof n === 'number' && Number.isFinite(n));

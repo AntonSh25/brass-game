@@ -1,4 +1,5 @@
 import type { PlayerView } from '@brass/engine';
+import { CARD_BACK } from '../art/art';
 import { eraLabel, marketBuyPrice } from './format';
 
 export interface MarketsProps {
@@ -23,7 +24,9 @@ export function Markets({ view }: MarketsProps): JSX.Element {
       <div className="market-meta">
         <span>{eraLabel(view.era)}</span>
         <span>Раунд {view.round}</span>
-        <span>Колода: {view.deckCount}</span>
+        <span className="deck">
+          <img src={CARD_BACK} alt="" /> Колода: {view.deckCount}
+        </span>
       </div>
     </div>
   );
