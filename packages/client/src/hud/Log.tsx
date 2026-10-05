@@ -19,17 +19,25 @@ const VISIBLE_EVENT_TYPES: ReadonlySet<GameEvent['type']> = new Set([
   'game-end',
 ]);
 
-/** HUD-панель «Журнал»: последние 30 значимых записей (действия, конец раунда/эпохи/партии), новые снизу, список скроллится. */
+/** Последние 30 значимых записей журнала, свежие первыми. */
+export function visibleLog(log: GameEvent[]): GameEvent[] {
+  return log
+    .filter((e) => VISIBLE_EVENT_TYPES.has(e.type))
+    .slice(-LOG_DISPLAY_LIMIT)
+    .reverse();
+}
+
+/** HUD-панель «Журнал»: последние 30 значимых записей (действия, конец раунда/эпохи/партии), свежие сверху. */
 export function Log({ log, seats }: LogProps): JSX.Element {
   const nameOf = (id: PlayerId): string => seats.find((s) => s.id === id)?.name ?? id;
-  const visible = log.filter((e) => VISIBLE_EVENT_TYPES.has(e.type)).slice(-LOG_DISPLAY_LIMIT);
+  const visible = visibleLog(log);
 
   return (
     <div className="hud-panel hud-log">
       <h3>Журнал</h3>
       <ul>
         {visible.map((event, i) => (
-          <li key={i}>{logLineText(event, nameOf)}</li>
+          <li key={log.length - i}>{logLineText(event, nameOf)}</li>
         ))}
       </ul>
     </div>

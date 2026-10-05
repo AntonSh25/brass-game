@@ -70,6 +70,21 @@ def slice_cards() -> list[pathlib.Path]:
     return written
 
 
+def slice_merchants() -> list[pathlib.Path]:
+    """Плитки торговцев (что принимают) и бочка пива торговца — с тех же страниц жетонов."""
+    m = MANIFEST['merchants']
+    written = []
+    for key, (page, col) in m['tiles'].items():
+        img = Image.open(SRC / 'tokens' / f'Жетоны-p{page}.png')
+        x = m['x0'] + col * m['step']
+        cell = img.crop((x, m['y0'], x + m['size'], m['y0'] + m['size']))
+        written.append(save(cell, OUT / 'merchants' / f'{key}.webp', TILE_SIZE))
+    b = m['barrel']
+    img = Image.open(SRC / 'tokens' / f"Жетоны-p{b['page']}.png")
+    written.append(save(img.crop(tuple(b['box'])), OUT / 'merchants' / 'beer.webp', (128, 150)))
+    return written
+
+
 def contact_sheet(paths: list[pathlib.Path]) -> None:
     thumbs = [Image.open(p).convert('RGB') for p in paths]
     cell = 96
@@ -85,5 +100,6 @@ def contact_sheet(paths: list[pathlib.Path]) -> None:
 if __name__ == '__main__':
     tokens = slice_tokens()
     cards = slice_cards()
-    print(f'жетоны и связи: {len(tokens)} файлов, карты: {len(cards)} файлов → {OUT.relative_to(ROOT)}')
-    contact_sheet(tokens + cards)
+    merchants = slice_merchants()
+    print(f'жетоны и связи: {len(tokens)}, карты: {len(cards)}, торговцы: {len(merchants)} файлов → {OUT.relative_to(ROOT)}')
+    contact_sheet(merchants + tokens + cards)

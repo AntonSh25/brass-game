@@ -2,11 +2,11 @@ import { useTexture } from '@react-three/drei';
 import { useLayoutEffect, useRef } from 'react';
 import type { Group } from 'three';
 import { SRGBColorSpace, type Texture } from 'three';
-import type { Era, LinkId, PlacedTile, SlotId } from '@brass/engine';
+import type { Era, LinkId, MerchantId, PlacedTile, SellableIndustry, SlotId } from '@brass/engine';
 import type { PlayerColor } from '@brass/server/src/protocol';
 import { useAppear, useChangeAnimation } from '../anim/hooks';
-import { linkArt, tileArt } from '../art/art';
-import { linkPos, slotPos } from '../layout/layout';
+import { MERCHANT_BEER, linkArt, merchantArt, tileArt } from '../art/art';
+import { linkPos, merchantPos, slotPos } from '../layout/layout';
 
 // 3D-фишки на игровом поле: жетоны предприятий (TilePiece), связи
 // (LinkPiece) и кучки ресурсов на них/у торговцев (ResourceStack).
@@ -227,6 +227,69 @@ export function LinkPiece({
           <meshStandardMaterial attach="material-5" color={color} roughness={0.7} />
         </mesh>
       </group>
+    </group>
+  );
+}
+
+/** Плитка торговца: размер под напечатанное место на поле и шаг между двумя местами одного торговца. */
+const MERCHANT_TILE = 0.44;
+const MERCHANT_STEP = 0.47;
+const MERCHANT_Y = 0.03;
+const BEER_W = 0.13;
+const BEER_H = 0.16;
+
+export interface MerchantPieceProps {
+  merchant: MerchantId;
+  /** Номер места у торговца (0 или 1) и сколько всего мест — для смещения от центра блока. */
+  index: number;
+  count: number;
+  accepts: readonly SellableIndustry[];
+  /** На месте лежит бочка пива торговца (бонус при продаже с ней). */
+  beer: boolean;
+}
+
+/**
+ * Плитка торговца на поле: арт показывает, какие товары он покупает
+ * (хлопок / мануфактура / гончарная / любой / никакие); бочка пива, пока она
+ * есть, лежит в углу плитки.
+ */
+export function MerchantPiece({
+  merchant,
+  index,
+  count,
+  accepts,
+  beer,
+}: MerchantPieceProps): JSX.Element | null {
+  const tileTexture = useArt(merchantArt(accepts));
+  const beerTexture = useArt(MERCHANT_BEER);
+  let base: [number, number, number];
+  try {
+    base = merchantPos(merchant);
+  } catch (err) {
+    console.warn(`MerchantPiece: нет координат торговца «${merchant}» в разметке поля`, err);
+    return null;
+  }
+  const x = base[0] + (index - (count - 1) / 2) * MERCHANT_STEP;
+
+  return (
+    <group position={[x, MERCHANT_Y, base[2]]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[MERCHANT_TILE, MERCHANT_TILE]} />
+        <meshStandardMaterial map={tileTexture} roughness={0.6} />
+      </mesh>
+      {beer && (
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[
+            MERCHANT_TILE / 2 - BEER_W / 2 - 0.02,
+            0.004,
+            -MERCHANT_TILE / 2 + BEER_H / 2 + 0.05,
+          ]}
+        >
+          <planeGeometry args={[BEER_W, BEER_H]} />
+          <meshStandardMaterial map={beerTexture} roughness={0.6} />
+        </mesh>
+      )}
     </group>
   );
 }

@@ -408,7 +408,7 @@ input::placeholder {
   color: var(--gaslight-dim);
 }
 
-.hud-log li:last-child {
+.hud-log li:first-child {
   color: var(--gaslight);
 }
 
