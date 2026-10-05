@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { UseConnection } from '../net/useConnection';
 import { PLAYER_COLORS, PLAYER_COLOR_HEX, PLAYER_COLOR_LABEL } from '../theme/colors';
+import { inviteLink } from './invite';
 
 const COLORS = PLAYER_COLORS.map((value) => ({
   value,
@@ -45,7 +46,7 @@ export function Lobby({ conn }: { conn: UseConnection }): JSX.Element {
   }
 
   async function copyInvite(): Promise<void> {
-    const url = `${location.origin}?room=${conn.room}`;
+    const url = inviteLink(location.origin, conn.room ?? '', document.cookie);
     try {
       await navigator.clipboard.writeText(url);
       setToast('Ссылка скопирована');
@@ -93,7 +94,7 @@ export function Lobby({ conn }: { conn: UseConnection }): JSX.Element {
       {inRoom && (
         <div className="lobby-room">
           <div className="invite">
-            <span>{`${location.origin}?room=${conn.room}`}</span>
+            <span>{inviteLink(location.origin, conn.room ?? '', document.cookie)}</span>
             <button onClick={copyInvite}>Скопировать</button>
           </div>
 

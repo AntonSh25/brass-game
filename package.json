@@ -7,7 +7,9 @@
     "dev:lan": "concurrently -n server,client \"pnpm --filter @brass/server dev\" \"pnpm --filter @brass/client exec vite --host\"",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "build": "pnpm --filter @brass/client build"
+    "build": "pnpm --filter @brass/client build",
+    "start": "node tools/share/share.mjs --no-tunnel",
+    "share": "node tools/share/share.mjs"
   },
   "devDependencies": {
     "concurrently": "^9.0.1",
