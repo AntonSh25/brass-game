@@ -84,7 +84,9 @@ export function createHttpHandler(options: HttpOptions): (req: IncomingMessage, 
           return;
         }
         url.searchParams.delete('key');
-        const location = url.pathname + (url.search ? url.search : '');
+        // Только путь этого сайта: схлопываем ведущие «/» и «\\», иначе путь вида
+        // «/.//evil.com» превратился бы в «//evil.com» — редирект на чужой сайт.
+        const location = `/${url.pathname.replace(/^[/\\]+/, '')}${url.search}`;
         const attrs = `Path=/; Max-Age=${COOKIE_MAX_AGE}; SameSite=Lax`;
         res.writeHead(302, {
           location,

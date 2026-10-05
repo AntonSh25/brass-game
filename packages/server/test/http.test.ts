@@ -108,3 +108,36 @@ test('слишком большое сообщение по WebSocket закры
   expect(closed).toBe(true);
   expect(await wsOpens()).toBe(true);
 });
+
+test('редирект по ключу не уводит на чужой сайт (//evil.com)', async () => {
+  server = startServer(0, { staticDir: dir, accessKey: 'sekret123' });
+  for (const path of ['//evil.com/?key=sekret123', '/.//evil.com/?key=sekret123', '/\\evil.com/?key=sekret123']) {
+    const res = await get(path);
+    expect(res.status).toBe(302);
+    const location = String(res.headers.location);
+    expect(location.startsWith('/')).toBe(true);
+    expect(location.startsWith('//')).toBe(false);
+    expect(location).not.toMatch(/^\/\\/);
+  }
+});
+
+test('апгрейд с битым адресом не роняет сервер', async () => {
+  server = startServer(0, { staticDir: dir });
+  const { connect } = await import('node:net');
+  await new Promise<void>((resolve) => {
+    const sock = connect(server!.port, 'localhost', () => {
+      sock.write(
+        'GET http://[ HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n',
+      );
+    });
+    sock.on('close', () => resolve());
+    sock.on('error', () => resolve());
+    setTimeout(() => {
+      sock.destroy();
+      resolve();
+    }, 500);
+  });
+  expect(await wsOpens()).toBe(true);
+  expect((await get('/')).status).toBe(200);
+});

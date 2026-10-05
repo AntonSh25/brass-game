@@ -171,13 +171,20 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
   const httpServer = createServer(createHttpHandler({ staticDir: options.staticDir, accessKey: options.accessKey }));
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD });
   httpServer.on('upgrade', (req, socket, head) => {
-    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
-    if (path !== '/ws' || !hasAccess(req, options.accessKey)) {
-      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+    // Сокет без обработчика 'error' (например, ECONNRESET) уронил бы процесс.
+    socket.on('error', () => socket.destroy());
+    try {
+      const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+      if (path !== '/ws' || !hasAccess(req, options.accessKey)) {
+        socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+    } catch {
+      // Битый адрес запроса (например, «GET http://[») — отказ, а не падение сервера.
       socket.destroy();
-      return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
   httpServer.listen(port);
   const conns = new Map<WebSocket, ConnState>();
