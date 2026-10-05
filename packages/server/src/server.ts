@@ -1,6 +1,8 @@
 import { WebSocketServer, type WebSocket } from 'ws';
 import { heartbeatTick } from './heartbeat';
 import { RoomRegistry } from './rooms';
+import { RoomStore } from './store';
+import { chooseAction } from './bot';
 import type { Room } from './room';
 import type { ClientMsg, PlayerColor, ServerMsg } from './protocol';
 
@@ -9,7 +11,13 @@ const HEARTBEAT_MS = 15_000;
 export interface StartServerOptions {
   /** Интервал heartbeat-тика (M4, final-fix-brief.md) — по умолчанию 15с; тесты передают меньшее значение. */
   heartbeatMs?: number;
+  /** Каталог для сохранения партий (переживают перезапуск сервера). Без него — только память. */
+  dataDir?: string;
+  /** Пауза перед ходом бота, мс (по умолчанию 1200; тесты — 0). */
+  botDelayMs?: number;
 }
+
+const BOT_DELAY_MS = 1200;
 
 interface ConnState {
   room: Room | null;
@@ -48,7 +56,10 @@ function isValidClientMsg(x: unknown): x is ClientMsg {
       return typeof m.color === 'string' && VALID_COLORS.includes(m.color as PlayerColor);
     case 'start':
     case 'undo':
+    case 'addBot':
       return true;
+    case 'removeBot':
+      return typeof m.id === 'string';
     case 'action':
       return typeof m.action === 'object' && m.action !== null;
     case 'presence':
@@ -145,10 +156,64 @@ function broadcastLobbyOrView(conns: Map<WebSocket, ConnState>, room: Room): voi
 
 export function startServer(port: number, options: StartServerOptions = {}): { close(): Promise<void>; port: number } {
   const heartbeatMs = options.heartbeatMs ?? HEARTBEAT_MS;
+  const botDelayMs = options.botDelayMs ?? BOT_DELAY_MS;
   const registry = new RoomRegistry();
+  const store = options.dataDir ? new RoomStore(options.dataDir) : null;
   const wss = new WebSocketServer({ port, path: '/ws' });
   const conns = new Map<WebSocket, ConnState>();
   const seatSockets: SeatSockets = new Map();
+  const botTimers = new Map<Room, ReturnType<typeof setTimeout>>();
+
+  function persist(room: Room): void {
+    if (!store) return;
+    try {
+      store.save(room);
+    } catch (err) {
+      console.error(`не удалось сохранить комнату ${room.code}:`, err);
+    }
+  }
+
+  /** После любого изменения комнаты: разослать состояние, сохранить, дать ход боту, если его очередь. */
+  function afterChange(room: Room): void {
+    broadcastLobbyOrView(conns, room);
+    persist(room);
+    scheduleBot(room);
+  }
+
+  /**
+   * Ход бота через паузу. Один таймер на комнату: повторные изменения до
+   * срабатывания не планируют второй ход (Review Focus 3). Бот не зависит от
+   * соединений — ходит, даже если люди отключились.
+   */
+  function scheduleBot(room: Room): void {
+    const current = room.currentPlayer();
+    if (!current || !room.isBot(current) || botTimers.has(room)) return;
+    const timer = setTimeout(() => {
+      botTimers.delete(room);
+      const id = room.currentPlayer();
+      if (!id || !room.isBot(id)) return;
+      const view = room.viewFor(id);
+      const action = view ? chooseAction(view, Math.random) : null;
+      if (!action) return;
+      const result = room.handleAction(id, action);
+      if (!result.ok) {
+        console.warn(`бот ${id} в комнате ${room.code}: ход отклонён — ${result.reason}`);
+        return;
+      }
+      const eventsMsg: ServerMsg = { t: 'events', events: result.events };
+      for (const [peer] of connectionsInRoom(conns, room)) send(peer, eventsMsg);
+      afterChange(room);
+    }, botDelayMs);
+    timer.unref?.();
+    botTimers.set(room, timer);
+  }
+
+  if (store) {
+    for (const room of store.loadAll()) {
+      registry.add(room);
+      scheduleBot(room);
+    }
+  }
 
   // M4 (final-fix-brief.md): раньше heartbeat только слал ping и никогда не
   // проверял, ответил ли сокет — "полумёртвые" соединения (TCP-уровень жив,
@@ -206,7 +271,7 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
             const { id, token } = room.addPlayer(msg.name);
             bindSeat(conns, seatSockets, ws, state, room, id);
             send(ws, { t: 'joined', room: room.code, token, me: id });
-            broadcastLobbyOrView(conns, room);
+            afterChange(room);
             break;
           }
           case 'join': {
@@ -229,7 +294,7 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
             releaseCurrentSeat(conns, seatSockets, ws, state);
             bindSeat(conns, seatSockets, ws, state, room, seat.id);
             send(ws, { t: 'joined', room: room.code, token: seat.token, me: seat.id });
-            broadcastLobbyOrView(conns, room);
+            afterChange(room);
             break;
           }
           case 'resume': {
@@ -246,7 +311,7 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
             releaseCurrentSeat(conns, seatSockets, ws, state);
             bindSeat(conns, seatSockets, ws, state, room, id);
             send(ws, { t: 'joined', room: room.code, token: msg.token, me: id });
-            broadcastLobbyOrView(conns, room);
+            afterChange(room);
             break;
           }
           case 'color': {
@@ -259,7 +324,7 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
               sendError(ws, result.reason);
               return;
             }
-            broadcastLobbyOrView(conns, state.room);
+            afterChange(state.room);
             break;
           }
           case 'start': {
@@ -272,7 +337,7 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
               sendError(ws, result.reason);
               return;
             }
-            broadcastLobbyOrView(conns, state.room);
+            afterChange(state.room);
             break;
           }
           case 'action': {
@@ -288,7 +353,22 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
             const room = state.room;
             const eventsMsg: ServerMsg = { t: 'events', events: result.events };
             for (const [peer] of connectionsInRoom(conns, room)) send(peer, eventsMsg);
-            broadcastLobbyOrView(conns, room);
+            afterChange(room);
+            break;
+          }
+          case 'addBot':
+          case 'removeBot': {
+            if (!state.room || !state.playerId) {
+              sendError(ws, 'вы не в комнате');
+              return;
+            }
+            const result =
+              msg.t === 'addBot' ? state.room.addBot(state.playerId) : state.room.removeBot(state.playerId, msg.id);
+            if (!result.ok) {
+              sendError(ws, result.reason);
+              return;
+            }
+            afterChange(state.room);
             break;
           }
           case 'undo': {
@@ -304,7 +384,7 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
             const room = state.room;
             const undoneMsg: ServerMsg = { t: 'undone', by: state.playerId };
             for (const [peer] of connectionsInRoom(conns, room)) send(peer, undoneMsg);
-            broadcastLobbyOrView(conns, room);
+            afterChange(room);
             break;
           }
           case 'presence': {
@@ -338,7 +418,7 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
           if (seatMap?.get(state.playerId) === ws) {
             seatMap.delete(state.playerId);
             room.setConnected(state.playerId, false);
-            broadcastLobbyOrView(conns, room);
+            afterChange(room);
           }
         }
       } catch (err) {
@@ -358,6 +438,8 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
     port: actualPort,
     close(): Promise<void> {
       clearInterval(heartbeat);
+      for (const t of botTimers.values()) clearTimeout(t);
+      botTimers.clear();
       return new Promise((resolve, reject) => {
         wss.close((err) => (err ? reject(err) : resolve()));
         for (const ws of conns.keys()) ws.terminate();

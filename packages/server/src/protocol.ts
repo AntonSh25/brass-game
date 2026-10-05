@@ -8,6 +8,8 @@ export interface SeatInfo {
   color: PlayerColor;
   connected: boolean;
   host: boolean;
+  /** Место занимает бот сервера. */
+  bot?: boolean;
 }
 
 export type ClientMsg =
@@ -17,6 +19,8 @@ export type ClientMsg =
   | { t: 'color'; color: PlayerColor }
   | { t: 'start' } // только хост, 2–4 игрока
   | { t: 'action'; action: Action }
+  | { t: 'addBot' } // только хост, до старта
+  | { t: 'removeBot'; id: string } // только хост, до старта
   | { t: 'undo' } // отменить свой последний ход, пока после него никто не сходил
   | { t: 'presence'; pointer: [number, number, number] | null; hover: string | null };
 

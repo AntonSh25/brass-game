@@ -11,6 +11,19 @@ interface Seat {
   token: string;
   color: PlayerColor;
   connected: boolean;
+  bot: boolean;
+}
+
+/** Имена ботов — промышленники эпохи (по порядку, первое свободное). */
+const BOT_NAMES = ['Мэтью Болтон', 'Джеймс Уатт', 'Элиза Тинсли', 'Роберт Оуэн'];
+
+/** Снимок комнаты для хранения на диске (`RoomStore`). */
+export interface RoomJSON {
+  version: 1;
+  code: string;
+  seed: number;
+  seats: Seat[];
+  state: GameState | null;
 }
 
 export type HandleActionResult = { ok: true; events: GameEvent[] } | { ok: false; reason: string };
@@ -47,6 +60,10 @@ export class Room {
   }
 
   addPlayer(name: string): { id: string; token: string } {
+    return this.addSeat(name, false);
+  }
+
+  private addSeat(name: string, bot: boolean): { id: string; token: string } {
     if (this.started) {
       throw new Error('Игра уже началась');
     }
@@ -60,12 +77,58 @@ export class Room {
     if (trimmed.length < 1 || trimmed.length > 24) {
       throw new Error('Имя: от 1 до 24 символов');
     }
-    const id = `p${this.seats_.length}`;
+    // Первый свободный id: после удаления бота из середины номера не должны повторяться.
+    let n = 0;
+    while (this.seats_.some((s) => s.id === `p${n}`)) n++;
+    const id = `p${n}`;
     const token = randomBytes(12).toString('hex');
     const usedColors = new Set(this.seats_.map((s) => s.color));
     const color = DEFAULT_COLORS.find((c) => !usedColors.has(c)) ?? 'red';
-    this.seats_.push({ id, name: trimmed, token, color, connected: true });
+    this.seats_.push({ id, name: trimmed, token, color, connected: true, bot });
     return { id, token };
+  }
+
+  /** Хост сажает бота на свободное место (до старта). */
+  addBot(byId: string): SimpleResult {
+    if (this.started) return { ok: false, reason: 'Игра уже началась' };
+    if (this.seats_[0]?.id !== byId) return { ok: false, reason: 'добавлять ботов может только хост' };
+    if (this.seats_.length >= 4) return { ok: false, reason: 'Комната уже заполнена (максимум 4 игрока)' };
+    const used = new Set(this.seats_.map((s) => s.name));
+    const name = BOT_NAMES.find((n) => !used.has(n)) ?? `Бот ${this.seats_.length}`;
+    this.addSeat(name, true);
+    return { ok: true };
+  }
+
+  /** Хост убирает бота (до старта); людей так убрать нельзя. */
+  removeBot(byId: string, botId: string): SimpleResult {
+    if (this.started) return { ok: false, reason: 'Игра уже началась' };
+    if (this.seats_[0]?.id !== byId) return { ok: false, reason: 'убирать ботов может только хост' };
+    const seat = this.seats_.find((s) => s.id === botId);
+    if (!seat || !seat.bot) return { ok: false, reason: 'это место занимает не бот' };
+    this.seats_ = this.seats_.filter((s) => s.id !== botId);
+    return { ok: true };
+  }
+
+  isBot(id: string): boolean {
+    return this.seats_.some((s) => s.id === id && s.bot);
+  }
+
+  /** Чей сейчас ход (`null` — партия не идёт). */
+  currentPlayer(): PlayerId | null {
+    if (!this.state || this.state.phase !== 'playing') return null;
+    return this.state.turnOrder[this.state.turnIndex] ?? null;
+  }
+
+  toJSON(): RoomJSON {
+    return { version: 1, code: this.code, seed: this.seed, seats: this.seats_.map((s) => ({ ...s })), state: this.state };
+  }
+
+  /** Комната из снимка: люди «не в сети», пока не переподключатся; отменить ход после загрузки нельзя. */
+  static fromJSON(json: RoomJSON): Room {
+    const room = new Room(json.code, json.seed);
+    room.seats_ = json.seats.map((s) => ({ ...s, bot: s.bot ?? false, connected: s.bot ?? false }));
+    room.state = json.state;
+    return room;
   }
 
   resume(token: string): string | null {
@@ -85,7 +148,7 @@ export class Room {
 
   setConnected(id: string, connected: boolean): void {
     const seat = this.seats_.find((s) => s.id === id);
-    if (seat) seat.connected = connected;
+    if (seat && !seat.bot) seat.connected = connected;
   }
 
   start(byId: string): SimpleResult {
@@ -147,6 +210,7 @@ export class Room {
       color: s.color,
       connected: s.connected,
       host: i === 0,
+      bot: s.bot,
     }));
   }
 }
