@@ -219,13 +219,14 @@ export function endRound(state: GameState): { state: GameState; events: GameEven
   // false, значит хотя бы один такой игрок гарантированно есть.
   const startIndex = firstNonEmptyHandIndex(cur, cur.turnOrder, 0) ?? 0;
 
+  // Событие несёт номер закончившегося раунда — до увеличения счётчика.
+  events.push({ type: 'round-end', era: cur.era, round: cur.round, turnOrder: cur.turnOrder });
   cur = {
     ...cur,
     turnIndex: startIndex,
     actionsLeft: 2,
     round: cur.round + 1,
   };
-  events.push({ type: 'round-end', era: cur.era, round: cur.round, turnOrder: cur.turnOrder });
 
   return { state: cur, events };
 }

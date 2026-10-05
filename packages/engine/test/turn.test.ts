@@ -102,3 +102,10 @@ test('payIncome: движок не мутирует входной state (deepFr
   s = deepFreeze(s);
   expect(() => payIncome(s, 'p0')).not.toThrow();
 });
+
+test('round-end несёт номер закончившегося раунда, а не нового', () => {
+  const s = { ...game(2), round: 3 } as GameState;
+  const { state, events } = endRound(s);
+  expect(state.round).toBe(4);
+  expect(events.find((e) => e.type === 'round-end')).toMatchObject({ type: 'round-end', round: 3 });
+});
