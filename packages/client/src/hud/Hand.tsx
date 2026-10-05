@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { CardId, PlayerView } from '@brass/engine';
 import { cardArt } from '../art/art';
 import { cardLabel } from './format';
@@ -19,6 +20,9 @@ export function Hand({ view, selected = [], onSelect }: HandProps): JSX.Element 
   const me = view.players.find((p) => p.id === view.me);
   const hand = me?.hand ?? [];
   const mid = (hand.length - 1) / 2;
+  // Карта под курсором — показывается крупно над рукой, чтобы разглядеть значки.
+  const [zoomed, setZoomed] = useState<CardId | null>(null);
+  const zoomedCard = hand.find((c) => c.id === zoomed);
 
   return (
     <div className={onSelect ? 'hud-panel hud-hand active' : 'hud-panel hud-hand'}>
@@ -31,6 +35,10 @@ export function Hand({ view, selected = [], onSelect }: HandProps): JSX.Element 
         const style = { transform: `rotate(${offset * FAN_STEP_DEG}deg) translateY(${raise}px)` };
         const label = cardLabel(card);
         const face = <img src={cardArt(card)} alt={label} draggable={false} />;
+        const hover = {
+          onMouseEnter: () => setZoomed(card.id),
+          onMouseLeave: () => setZoomed((cur) => (cur === card.id ? null : cur)),
+        };
         return onSelect ? (
           <button
             key={card.id}
@@ -40,15 +48,21 @@ export function Hand({ view, selected = [], onSelect }: HandProps): JSX.Element 
             title={label}
             aria-label={label}
             onClick={() => onSelect(card.id)}
+            onFocus={() => setZoomed(card.id)}
+            onBlur={() => setZoomed((cur) => (cur === card.id ? null : cur))}
+            {...hover}
           >
             {face}
           </button>
         ) : (
-          <div key={card.id} className={className} style={style} title={label}>
+          <div key={card.id} className={className} style={style} title={label} {...hover}>
             {face}
           </div>
         );
       })}
+      {zoomedCard && (
+        <img className="card-zoom" src={cardArt(zoomedCard)} alt={cardLabel(zoomedCard)} draggable={false} />
+      )}
     </div>
   );
 }
