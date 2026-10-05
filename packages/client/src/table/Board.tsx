@@ -7,7 +7,7 @@ import type { LinkId, MerchantId, PlayerId, PlayerView, SlotId } from '@brass/en
 import type { PlayerColor, SeatInfo } from '@brass/server/src/protocol';
 import { linkPos, slotPos } from '../layout/layout';
 import { PLAYER_COLOR_HEX } from '../theme/colors';
-import { LinkPiece, MerchantPiece, TilePiece } from './pieces';
+import { LinkPiece, MarketCubes, MerchantPiece, TilePiece } from './pieces';
 import { appearedLater } from '../anim/ease';
 import type { BoardTargets } from '../turn/moveBuilder';
 
@@ -239,6 +239,9 @@ export const Board = memo(function Board({
               />
             </Suspense>
           ))}
+
+          <MarketCubes kind="coal" count={view.coalMarket} />
+          <MarketCubes kind="iron" count={view.ironMarket} />
 
           {Object.entries(view.merchants).map(([merchantId, slots]) =>
             (slots ?? []).map((slot, index) => (

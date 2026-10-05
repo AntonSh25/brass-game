@@ -7,6 +7,7 @@ import type { PlayerColor } from '@brass/server/src/protocol';
 import { useAppear, useChangeAnimation } from '../anim/hooks';
 import { MERCHANT_BEER, linkArt, merchantArt, tileArt } from '../art/art';
 import { linkPos, merchantPos, slotPos } from '../layout/layout';
+import { marketCellPos, occupiedCells, type MarketKind } from '../layout/markets';
 
 // 3D-фишки на игровом поле: жетоны предприятий (TilePiece), связи
 // (LinkPiece) и кучки ресурсов на них/у торговцев (ResourceStack).
@@ -290,6 +291,29 @@ export function MerchantPiece({
           <meshStandardMaterial map={beerTexture} roughness={0.6} />
         </mesh>
       )}
+    </group>
+  );
+}
+
+const MARKET_CUBE = 0.12;
+const MARKET_CUBE_COLOR: Record<MarketKind, string> = { coal: '#4a4744', iron: '#d9732f' };
+
+/** Кубики на рыночной шкале угля или железа: по одному в каждой занятой клетке поля. */
+export function MarketCubes({ kind, count }: { kind: MarketKind; count: number }): JSX.Element {
+  return (
+    <group>
+      {occupiedCells(kind, count).map((i) => {
+        const [x, y, z] = marketCellPos(kind, i);
+        return (
+          <mesh key={i} position={[x, y + MARKET_CUBE / 2, z]} castShadow>
+            <boxGeometry args={[MARKET_CUBE, MARKET_CUBE, MARKET_CUBE]} />
+            <meshStandardMaterial
+              color={MARKET_CUBE_COLOR[kind]}
+              roughness={kind === 'coal' ? 0.8 : 0.45}
+            />
+          </mesh>
+        );
+      })}
     </group>
   );
 }
