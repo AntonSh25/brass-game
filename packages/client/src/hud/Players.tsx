@@ -7,6 +7,8 @@ import { PLAYER_COLOR_HEX } from '../theme/colors';
 export interface PlayersProps {
   view: PlayerView;
   seats: SeatInfo[];
+  /** Открыть планшет игрока (клик по строке игрока или «Мой планшет»). */
+  onOpenMat?: (playerId: string) => void;
 }
 
 /** Число, плавно докручивающееся до нового значения (деньги, ОП). */
@@ -15,7 +17,7 @@ function Ticker({ value }: { value: number }): JSX.Element {
 }
 
 /** HUD-панель «Игроки»: имя, цвет, деньги, доход, ОП, карты в руке, отметка текущего хода и офлайн. */
-export function Players({ view, seats }: PlayersProps): JSX.Element {
+export function Players({ view, seats, onOpenMat }: PlayersProps): JSX.Element {
   const currentPlayerId = view.turnOrder[view.turnIndex];
   // Кто сделал последний ход: его карточка коротко вспыхивает. Ключ строки с
   // длиной журнала перемонтирует её на каждый новый ход и перезапускает CSS-анимацию.
@@ -59,6 +61,11 @@ export function Players({ view, seats }: PlayersProps): JSX.Element {
           );
         })}
       </ul>
+      {onOpenMat && (
+        <button type="button" className="mat-open" onClick={() => onOpenMat(view.me)}>
+          Мой планшет
+        </button>
+      )}
     </div>
   );
 }

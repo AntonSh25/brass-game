@@ -16,12 +16,26 @@ interface Seat {
 export type HandleActionResult = { ok: true; events: GameEvent[] } | { ok: false; reason: string };
 export type SimpleResult = { ok: true } | { ok: false; reason: string };
 
+/** Колода (скрытая информация) не изменилась: ни одна карта не взята, порядок тот же. */
+function sameDeck(a: GameState, b: GameState): boolean {
+  return a.deck.length === b.deck.length && a.deck.every((c, i) => c.id === b.deck[i]!.id);
+}
+
 /** Комната партии: посадка игроков, старт, ходы. Без сети — тестируется напрямую. */
 export class Room {
   readonly code: string;
   private readonly seed: number;
   private seats_: Seat[] = [];
   private state: GameState | null = null;
+  /**
+   * Снимок для отмены: состояние до последнего хода и кто его сделал. Любой
+   * следующий ход перезаписывает снимок — поэтому отменить можно только свой
+   * последний ход и только пока после него никто не сходил. Ход, после
+   * которого из скрытой колоды взяты карты (добор в конце очереди,
+   * перемешивание в начале эпохи ж/д), не отменяется: игрок уже видел, что
+   * придёт из колоды, и отмена дала бы ему это знание бесплатно.
+   */
+  private lastMove: { player: PlayerId; before: GameState } | null = null;
 
   constructor(code: string, seed: number) {
     this.code = code;
@@ -91,8 +105,10 @@ export class Room {
     const check = validate(this.state, id, action);
     if (!check.ok) return { ok: false, reason: check.reason };
     try {
+      const before = this.state;
       const { state, events } = apply(this.state, id, action);
       this.state = state;
+      this.lastMove = sameDeck(before, state) ? { player: id, before } : null;
       return { ok: true, events };
     } catch (err) {
       // M6 (final-fix-brief.md): validate уже сочло действие легальным —
@@ -102,6 +118,21 @@ export class Room {
       console.error(`handleAction: apply() выбросил исключение для игрока ${id}, действие:`, action, err);
       return { ok: false, reason: 'Некорректный ход' };
     }
+  }
+
+  /** Может ли игрок `id` сейчас отменить свой последний ход. */
+  canUndo(id: string): boolean {
+    return this.lastMove !== null && this.lastMove.player === id && this.state?.phase === 'playing';
+  }
+
+  /** Отменить свой последний ход (см. `lastMove`). */
+  undo(id: string): SimpleResult {
+    if (!this.canUndo(id) || !this.lastMove) {
+      return { ok: false, reason: 'Отменить можно только свой последний ход, пока после него никто не сходил' };
+    }
+    this.state = this.lastMove.before;
+    this.lastMove = null;
+    return { ok: true };
   }
 
   viewFor(id: string): PlayerView | null {

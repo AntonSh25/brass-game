@@ -19,6 +19,11 @@ export interface ConnState {
    * него как на dependency, перезапускались и в этом случае (`Object.is`
    * двух одинаковых строк не увидел бы изменения). */
   errorSeq: number;
+  /** Может ли этот игрок отменить свой последний ход (из последнего `view`). */
+  canUndo: boolean;
+  /** Кто последним отменил ход и счётчик таких сообщений (для уведомления). */
+  undoneBy?: string;
+  undoneSeq: number;
 }
 
 export const initialConnState: ConnState = {
@@ -26,6 +31,8 @@ export const initialConnState: ConnState = {
   seats: [],
   started: false,
   errorSeq: 0,
+  canUndo: false,
+  undoneSeq: 0,
 };
 
 /**
@@ -47,7 +54,9 @@ export function reduce(state: ConnState, msg: ServerMsg): ConnState {
     case 'lobby':
       return { ...state, room: msg.room, seats: msg.seats, started: msg.started };
     case 'view':
-      return { ...state, view: msg.view, seats: msg.seats, started: true };
+      return { ...state, view: msg.view, seats: msg.seats, started: true, canUndo: msg.canUndo ?? false };
+    case 'undone':
+      return { ...state, undoneBy: msg.by, undoneSeq: state.undoneSeq + 1 };
     case 'error':
       return { ...state, error: msg.reason, errorSeq: state.errorSeq + 1 };
     default:

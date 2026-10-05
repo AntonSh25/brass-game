@@ -212,3 +212,34 @@ describe('rankPlayers', () => {
     expect(rankPlayers(patched)).toEqual([b!.id, a!.id]);
   });
 });
+
+describe('describeAction: перестройка', () => {
+  test('свой жетон на слоте — «Перестроить», старый уровень → новый, предупреждение о снятии', () => {
+    const { view, me } = freshView();
+    const myPlayer = view.players.find((p) => p.id === me)!;
+    const withOld: PlayerView = {
+      ...view,
+      tiles: { ...view.tiles, 'stone-0': { owner: me, industry: 'brewery', level: 1, flipped: true, resources: 0 } },
+      players: view.players.map((p) => (p.id === me ? { ...p, matStack: { ...p.matStack, brewery: [2, 2] } } : p)),
+    };
+    const action: Action = {
+      type: 'build',
+      card: myPlayer.hand![0]!.id,
+      slot: 'stone-0',
+      industry: 'brewery',
+      coal: [],
+      iron: [{ kind: 'market' }],
+    };
+    const label = describeAction(action, withOld);
+    expect(label).toMatch(/^Перестроить/);
+    expect(label).toMatch(/I → II/);
+    expect(label).toMatch(/снимается с поля/);
+  });
+
+  test('пустой слот — обычное «Построить»', () => {
+    const { view, me } = freshView();
+    const myPlayer = view.players.find((p) => p.id === me)!;
+    const action: Action = { type: 'build', card: myPlayer.hand![0]!.id, slot: 'dudley-0', industry: 'coal', coal: [], iron: [] };
+    expect(describeAction(action, view)).toMatch(/^Построить/);
+  });
+});

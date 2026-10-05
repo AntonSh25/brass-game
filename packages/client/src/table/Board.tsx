@@ -5,9 +5,9 @@ import { SRGBColorSpace } from 'three';
 import type { MeshStandardMaterial } from 'three';
 import type { LinkId, MerchantId, PlayerId, PlayerView, SlotId } from '@brass/engine';
 import type { PlayerColor, SeatInfo } from '@brass/server/src/protocol';
-import { linkPos, merchantPos, slotPos } from '../layout/layout';
+import { linkPos, slotPos } from '../layout/layout';
 import { PLAYER_COLOR_HEX } from '../theme/colors';
-import { LinkPiece, ResourceStack, TilePiece } from './pieces';
+import { LinkPiece, MarketCubes, MerchantPiece, TilePiece } from './pieces';
 import { appearedLater } from '../anim/ease';
 import type { BoardTargets } from '../turn/moveBuilder';
 
@@ -240,20 +240,21 @@ export const Board = memo(function Board({
             </Suspense>
           ))}
 
+          <MarketCubes kind="coal" count={view.coalMarket} />
+          <MarketCubes kind="iron" count={view.ironMarket} />
+
           {Object.entries(view.merchants).map(([merchantId, slots]) =>
-            (slots ?? []).map((slot, index) => {
-              if (!slot.beer) return null;
-              const base = merchantPos(merchantId as MerchantId);
-              const offset = (index - ((slots?.length ?? 1) - 1) / 2) * 0.12;
-              return (
-                <ResourceStack
-                  key={`${merchantId}-${index}`}
-                  kind="beer"
-                  count={1}
-                  at={[base[0] + offset, base[1] + 0.025, base[2]]}
+            (slots ?? []).map((slot, index) => (
+              <Suspense key={`${merchantId}-${index}`} fallback={null}>
+                <MerchantPiece
+                  merchant={merchantId as MerchantId}
+                  index={index}
+                  count={slots?.length ?? 1}
+                  accepts={slot.tile.accepts}
+                  beer={slot.beer}
                 />
-              );
-            }),
+              </Suspense>
+            )),
           )}
         </>
       )}

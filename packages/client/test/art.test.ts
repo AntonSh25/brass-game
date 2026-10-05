@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createGame, TILES } from '@brass/engine';
+import { MERCHANT_TILES, createGame, TILES } from '@brass/engine';
 import type { Card, Industry } from '@brass/engine';
 import { expect, test } from 'vitest';
-import { CARD_BACK, cardArt, linkArt, tileArt } from '../src/art/art';
+import { CARD_BACK, MERCHANT_BEER, cardArt, linkArt, merchantArt, tileArt } from '../src/art/art';
 import { PLAYER_COLORS } from '../src/theme/colors';
 
 const PUBLIC = resolve(__dirname, '../public');
@@ -46,4 +46,16 @@ test('связи: канал и ж/д каждого цвета', () => {
     expect(exists(linkArt(color, 'canal'))).toBe(true);
     expect(exists(linkArt(color, 'rail'))).toBe(true);
   }
+});
+
+test('плитка торговца: картинка по принимаемым товарам для каждой плитки движка, и бочка', () => {
+  for (const tile of MERCHANT_TILES) expect(exists(merchantArt(tile.accepts))).toBe(true);
+  expect(exists(MERCHANT_BEER)).toBe(true);
+});
+
+test('merchantArt различает виды плиток', () => {
+  expect(merchantArt(['cotton'])).toMatch(/cotton/);
+  expect(merchantArt(['pottery'])).toMatch(/pottery/);
+  expect(merchantArt([])).toMatch(/empty/);
+  expect(merchantArt(['cotton', 'manufacturer', 'pottery'])).toMatch(/all/);
 });

@@ -66,3 +66,16 @@ test('error выставляет error и увеличивает errorSeq (M1)',
   expect(second.error).toBe('комната не найдена');
   expect(second.errorSeq).toBe(first.errorSeq + 1);
 });
+
+test('view запоминает canUndo (по умолчанию false)', () => {
+  const view = { me: 'p0' } as unknown as PlayerView;
+  expect(reduce(initialConnState, { t: 'view', view, seats: [], canUndo: true }).canUndo).toBe(true);
+  expect(reduce(initialConnState, { t: 'view', view, seats: [] }).canUndo).toBe(false);
+});
+
+test('undone: запоминается, кто отменил ход, счётчик растёт на каждое сообщение', () => {
+  const once = reduce(initialConnState, { t: 'undone', by: 'p1' });
+  const twice = reduce(once, { t: 'undone', by: 'p1' });
+  expect(once.undoneBy).toBe('p1');
+  expect(twice.undoneSeq).toBe(once.undoneSeq + 1);
+});

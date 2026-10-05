@@ -8,6 +8,7 @@ import { ActionPanel } from './hud/ActionPanel';
 import { ConfirmCard } from './hud/ConfirmCard';
 import { DevelopDialog } from './hud/DevelopDialog';
 import { EraToast } from './hud/EraToast';
+import { MatPanel } from './hud/MatPanel';
 import { GameOver } from './hud/GameOver';
 import { Hand } from './hud/Hand';
 import { Log } from './hud/Log';
@@ -20,7 +21,7 @@ import { isSlotId } from './table/hover';
 import { selectedCards } from './turn/moveBuilder';
 import { useMoveBuilder, type MoveBuilder } from './turn/useMoveBuilder';
 import { useConnection } from './net/useConnection';
-import type { SeatInfo } from '@brass/server/src/protocol';
+import type { ClientMsg, SeatInfo } from '@brass/server/src/protocol';
 import type { PlayerView } from '@brass/engine';
 
 function useHash(): string {
@@ -40,6 +41,10 @@ interface GameHudProps {
   errorSeq: number;
   connected: boolean;
   builder: MoveBuilder;
+  canUndo: boolean;
+  undoneBy?: string;
+  undoneSeq: number;
+  send: (msg: ClientMsg) => void;
 }
 
 /**
@@ -66,12 +71,24 @@ const GameHud = memo(function GameHud({
   errorSeq,
   connected,
   builder,
+  canUndo,
+  undoneBy,
+  undoneSeq,
+  send,
 }: GameHudProps): JSX.Element {
   const { state, ctx, dispatch, availability, isMyTurn, submit } = builder;
+  const [matOf, setMatOf] = useState<string | null>(null);
   const confirmInHud = state.step === 'confirm' && draftAnchor(state.draft) === null;
   return (
     <>
-      <Players view={view} seats={seats} />
+      <Players
+        view={view}
+        seats={seats}
+        onOpenMat={(id) => setMatOf((cur) => (cur === id ? null : id))}
+      />
+      {matOf && (
+        <MatPanel view={view} seats={seats} playerId={matOf} onClose={() => setMatOf(null)} />
+      )}
       <Markets view={view} />
       <Log log={view.log} seats={seats} />
       <Hand
@@ -82,12 +99,30 @@ const GameHud = memo(function GameHud({
       {state.step === 'develop' && <DevelopDialog state={state} ctx={ctx} dispatch={dispatch} />}
       {confirmInHud && state.step === 'confirm' && (
         <div className="hud-panel hud-confirm">
-          <ConfirmCard state={state} view={view} connected={connected} dispatch={dispatch} submit={submit} />
+          <ConfirmCard
+            state={state}
+            view={view}
+            connected={connected}
+            dispatch={dispatch}
+            submit={submit}
+          />
         </div>
       )}
       <EraToast view={view} seats={seats} />
       {view.phase === 'finished' && <GameOver view={view} seats={seats} />}
-      <ActionPanel view={view} seats={seats} error={error} errorSeq={errorSeq}>
+      <ActionPanel
+        view={view}
+        seats={seats}
+        error={error}
+        errorSeq={errorSeq}
+        canUndo={canUndo && connected}
+        onUndo={() => {
+          dispatch({ t: 'reset' });
+          send({ t: 'undo' });
+        }}
+        undoneBy={undoneBy}
+        undoneSeq={undoneSeq}
+      >
         {isMyTurn && <ActionBar state={state} availability={availability} dispatch={dispatch} />}
       </ActionPanel>
     </>
@@ -106,7 +141,8 @@ function Game({ conn, view }: GameProps): JSX.Element {
   const { state, dispatch, targets, submit } = builder;
 
   const onPick = useCallback(
-    (id: string) => dispatch(isSlotId(id) ? { t: 'clickSlot', slot: id } : { t: 'clickLink', link: id }),
+    (id: string) =>
+      dispatch(isSlotId(id) ? { t: 'clickSlot', slot: id } : { t: 'clickLink', link: id }),
     [dispatch],
   );
 
@@ -116,7 +152,13 @@ function Game({ conn, view }: GameProps): JSX.Element {
   const popup =
     state.step === 'confirm' && anchor ? (
       <MovePopup at={anchor}>
-        <ConfirmCard state={state} view={view} connected={connected} dispatch={dispatch} submit={submit} />
+        <ConfirmCard
+          state={state}
+          view={view}
+          connected={connected}
+          dispatch={dispatch}
+          submit={submit}
+        />
       </MovePopup>
     ) : null;
 
@@ -139,6 +181,10 @@ function Game({ conn, view }: GameProps): JSX.Element {
           errorSeq={conn.errorSeq}
           connected={connected}
           builder={builder}
+          canUndo={conn.canUndo}
+          undoneBy={conn.undoneBy}
+          undoneSeq={conn.undoneSeq}
+          send={conn.send}
         />
       }
     />

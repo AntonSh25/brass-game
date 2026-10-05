@@ -10,3 +10,4 @@ export { beerOptions } from './resources';
 export { LOCATIONS, LINKS, LINKS_BY_ID, MERCHANTS, SLOTS, linkId, locationOf } from './data/board';
 export { tileDef, TILES, INDUSTRY_NAMES } from './data/industries';
 export { incomeLevel, coalBuyCost, ironBuyCost } from './data/tracks';
+export { MERCHANT_TILES } from './data/merchantTiles';

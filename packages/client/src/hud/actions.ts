@@ -124,6 +124,13 @@ export function describeAction(action: Action, view: PlayerView): string {
       if (action.coal.some((s) => s.kind === 'market')) notes.push('уголь с рынка');
       if (action.iron.some((s) => s.kind === 'market')) notes.push('железо с рынка');
       const note = notes.length > 0 ? ` (${notes.join(', ')})` : '';
+      const existing = view.tiles[action.slot];
+      if (existing) {
+        // Перестройка: старый жетон уходит с поля (свой — вместе с его будущими
+        // ОП за эпоху; чужой — только угольная шахта/литейный завод).
+        const whose = existing.owner === view.me ? 'старый жетон' : 'жетон соперника';
+        return `Перестроить «${industryName}» ${romanNumeral(existing.level)} → ${romanNumeral(level)} в «${location}» за £${total}${note} — ${whose} снимается с поля${cardSuffix}`;
+      }
       return `Построить «${industryName}» (${romanNumeral(level)}) в «${location}» за £${total}${note}${cardSuffix}`;
     }
 

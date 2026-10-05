@@ -15,6 +15,12 @@ export interface ActionPanelProps {
   errorSeq: number;
   /** Содержимое под статусом хода — `ActionBar` в свой ход. */
   children?: ReactNode;
+  /** Можно отменить свой последний ход (пока после него никто не сходил). */
+  canUndo?: boolean;
+  onUndo?: () => void;
+  /** Кто последним отменил ход и счётчик (`ConnState.undoneSeq`) — для уведомления. */
+  undoneBy?: string;
+  undoneSeq?: number;
 }
 
 function nameOf(id: PlayerId | undefined, seats: SeatInfo[]): string {
@@ -28,7 +34,17 @@ function nameOf(id: PlayerId | undefined, seats: SeatInfo[]): string {
  * ход, сколько действий осталось, тост ошибки сервера и итог партии
  * (`rankPlayers` — посчитанного `score` в `PlayerView` нет).
  */
-export function ActionPanel({ view, seats, error, errorSeq, children }: ActionPanelProps): JSX.Element {
+export function ActionPanel({
+  view,
+  seats,
+  error,
+  errorSeq,
+  children,
+  canUndo = false,
+  onUndo,
+  undoneBy,
+  undoneSeq = 0,
+}: ActionPanelProps): JSX.Element {
   const [toast, setToast] = useState<string | null>(null);
 
   // M1: игнорируем ошибки, случившиеся ДО монтирования этой панели (например,
@@ -43,6 +59,17 @@ export function ActionPanel({ view, seats, error, errorSeq, children }: ActionPa
     // текстом обязана заново показать тост и перезапустить таймер.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [errorSeq]);
+
+  // Соперник отменил свой ход — короткое уведомление (своя отмена видна и так).
+  const [notice, setNotice] = useState<string | null>(null);
+  const mountUndoneRef = useRef(undoneSeq);
+  useEffect(() => {
+    if (undoneSeq <= mountUndoneRef.current || !undoneBy || undoneBy === view.me) return;
+    setNotice(`${nameOf(undoneBy, seats)}: ход отменён`);
+    const id = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [undoneSeq]);
 
   const currentPlayerId = view.turnOrder[view.turnIndex];
   const isMyTurn = view.phase === 'playing' && currentPlayerId === view.me;
@@ -64,6 +91,12 @@ export function ActionPanel({ view, seats, error, errorSeq, children }: ActionPa
         <p>Ходит {nameOf(currentPlayerId, seats)}…</p>
       )}
       {children}
+      {canUndo && onUndo && (
+        <button type="button" className="undo" onClick={onUndo}>
+          Отменить последний ход
+        </button>
+      )}
+      {notice && <div className="toast notice">{notice}</div>}
       {toast && <div className="toast">{toast}</div>}
     </div>
   );

@@ -1,4 +1,4 @@
-import type { Card, Era, Industry } from '@brass/engine';
+import type { Card, Era, Industry, SellableIndustry } from '@brass/engine';
 import type { PlayerColor } from '@brass/server/src/protocol';
 
 // Пути к оригинальному арту, нарезанному tools/slice-assets/slice.py в
@@ -30,3 +30,13 @@ export function cardArt(card: Card): string {
 }
 
 export const CARD_BACK = `${BASE}/cards/back.webp`;
+
+/** Плитка торговца по принимаемым товарам: один товар, все три или пустая (ничего не покупает). */
+export function merchantArt(accepts: readonly SellableIndustry[]): string {
+  if (accepts.length === 0) return `${BASE}/merchants/merchant-empty.webp`;
+  if (accepts.length > 1) return `${BASE}/merchants/merchant-all.webp`;
+  return `${BASE}/merchants/merchant-${accepts[0]}.webp`;
+}
+
+/** Бочка пива у торговца (бонус за продажу с его пивом). */
+export const MERCHANT_BEER = `${BASE}/merchants/beer.webp`;

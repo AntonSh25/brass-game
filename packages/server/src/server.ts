@@ -47,6 +47,7 @@ function isValidClientMsg(x: unknown): x is ClientMsg {
     case 'color':
       return typeof m.color === 'string' && VALID_COLORS.includes(m.color as PlayerColor);
     case 'start':
+    case 'undo':
       return true;
     case 'action':
       return typeof m.action === 'object' && m.action !== null;
@@ -137,7 +138,7 @@ function broadcastLobbyOrView(conns: Map<WebSocket, ConnState>, room: Room): voi
       if (!c.playerId) continue;
       const view = room.viewFor(c.playerId);
       if (!view) continue;
-      send(ws, { t: 'view', view, seats });
+      send(ws, { t: 'view', view, seats, canUndo: room.canUndo(c.playerId) });
     }
   }
 }
@@ -287,6 +288,22 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
             const room = state.room;
             const eventsMsg: ServerMsg = { t: 'events', events: result.events };
             for (const [peer] of connectionsInRoom(conns, room)) send(peer, eventsMsg);
+            broadcastLobbyOrView(conns, room);
+            break;
+          }
+          case 'undo': {
+            if (!state.room || !state.playerId) {
+              sendError(ws, 'вы не в комнате');
+              return;
+            }
+            const result = state.room.undo(state.playerId);
+            if (!result.ok) {
+              sendError(ws, result.reason);
+              return;
+            }
+            const room = state.room;
+            const undoneMsg: ServerMsg = { t: 'undone', by: state.playerId };
+            for (const [peer] of connectionsInRoom(conns, room)) send(peer, undoneMsg);
             broadcastLobbyOrView(conns, room);
             break;
           }
