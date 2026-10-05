@@ -5,10 +5,9 @@ import { Room } from './room';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 5;
 
-// MVP: комнаты живут в памяти процесса вечно — нет вытеснения (eviction) по
-// таймауту/неактивности/завершению игры. Это осознанный компромисс для
-// прототипа (процесс перезапускается редко, комнат мало); вытеснение —
-// будущая работа, если понадобится долгоживущий сервер.
+// Комнаты живут в памяти процесса вечно — нет вытеснения по таймауту или
+// завершению игры (комнат мало). Чтобы партии переживали перезапуск
+// сервера, server.ts сохраняет их через RoomStore и поднимает при старте (`add`).
 /** Реестр активных комнат — по коду из 5 символов [A-Z2-9]. */
 export class RoomRegistry {
   private rooms = new Map<string, Room>();
@@ -22,6 +21,15 @@ export class RoomRegistry {
     const room = new Room(code, seed);
     this.rooms.set(code, room);
     return room;
+  }
+
+  /** Добавить уже существующую комнату (загруженную с диска). */
+  add(room: Room): void {
+    this.rooms.set(room.code, room);
+  }
+
+  all(): Room[] {
+    return [...this.rooms.values()];
   }
 
   get(code: string): Room | undefined {

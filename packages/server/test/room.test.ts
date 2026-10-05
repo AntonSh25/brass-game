@@ -261,3 +261,62 @@ test('после следующего хода (даже своего) отме�
   r.handleAction(q, passFor(r, q)); // второе действие (то же игрока или следующего) — снимок перезаписан
   expect(r.undo(p)).toMatchObject({ ok: false });
 });
+
+test('addBot: хост добавляет бота до старта, бот помечен и «в сети»', () => {
+  const r = room();
+  const a = r.addPlayer('Алиса');
+  expect(r.addBot(a.id)).toMatchObject({ ok: true });
+  const bot = r.seats()[1]!;
+  expect(bot.bot).toBe(true);
+  expect(bot.connected).toBe(true);
+  expect(r.isBot(bot.id)).toBe(true);
+  expect(r.isBot(a.id)).toBe(false);
+});
+
+test('addBot: не хост — ошибка; больше 4 мест — ошибка; после старта — ошибка', () => {
+  const r = room();
+  const a = r.addPlayer('Алиса');
+  const b = r.addPlayer('Боб');
+  expect(r.addBot(b.id)).toMatchObject({ ok: false });
+  r.addBot(a.id);
+  r.addBot(a.id);
+  expect(r.addBot(a.id)).toMatchObject({ ok: false });
+  const r2 = room();
+  const h = r2.addPlayer('Хост');
+  r2.addBot(h.id);
+  r2.start(h.id);
+  expect(r2.addBot(h.id)).toMatchObject({ ok: false });
+});
+
+test('removeBot: хост убирает бота, человека убрать нельзя', () => {
+  const r = room();
+  const a = r.addPlayer('Алиса');
+  const b = r.addPlayer('Боб');
+  r.addBot(a.id);
+  const botId = r.seats().find((s) => s.bot)!.id;
+  expect(r.removeBot(a.id, b.id)).toMatchObject({ ok: false });
+  expect(r.removeBot(a.id, botId)).toMatchObject({ ok: true });
+  expect(r.seats().some((s) => s.bot)).toBe(false);
+});
+
+test('хост и бот: партию можно начать', () => {
+  const r = room();
+  const a = r.addPlayer('Алиса');
+  r.addBot(a.id);
+  expect(r.start(a.id)).toMatchObject({ ok: true });
+});
+
+test('toJSON → fromJSON: места, токены, боты и состояние партии сохраняются', () => {
+  const r = startedRoom();
+  const p = currentId(r);
+  r.handleAction(p, passFor(r, p));
+  const copy = Room.fromJSON(JSON.parse(JSON.stringify(r.toJSON())));
+  expect(copy.code).toBe(r.code);
+  expect(copy.viewFor('p0')).toEqual(r.viewFor('p0'));
+  expect(copy.seats().map((s) => s.name)).toEqual(r.seats().map((s) => s.name));
+  const token = (r.toJSON() as { seats: { token: string }[] }).seats[1]!.token;
+  expect(copy.resume(token)).toBe('p1');
+  // после загрузки люди «не в сети», пока не переподключатся; отменить ход нельзя
+  expect(copy.seats().every((s) => !s.connected)).toBe(true);
+  expect(copy.canUndo(p)).toBe(false);
+});

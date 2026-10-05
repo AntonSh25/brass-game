@@ -106,6 +106,17 @@ export function Lobby({ conn }: { conn: UseConnection }): JSX.Element {
                 />
                 <span className="seat-name">{seat.name}</span>
                 {seat.host && <span className="badge">хост</span>}
+                {seat.bot && <span className="badge bot">бот</span>}
+                {isHost && seat.bot && (
+                  <button
+                    type="button"
+                    className="seat-remove"
+                    onClick={() => conn.send({ t: 'removeBot', id: seat.id })}
+                    aria-label={`Убрать бота ${seat.name}`}
+                  >
+                    убрать
+                  </button>
+                )}
                 {!seat.connected && <span className="badge">офлайн</span>}
               </li>
             ))}
@@ -126,12 +137,18 @@ export function Lobby({ conn }: { conn: UseConnection }): JSX.Element {
             </div>
           )}
 
+          {isHost && conn.seats.length < 4 && (
+            <button type="button" className="add-bot" onClick={() => conn.send({ t: 'addBot' })}>
+              Добавить бота
+            </button>
+          )}
+
           {isHost && (
             <button className="start" disabled={!canStart} onClick={() => conn.send({ t: 'start' })}>
               Начать
             </button>
           )}
-          {isHost && !canStart && <p>Нужно от 2 до 4 игроков, чтобы начать.</p>}
+          {isHost && !canStart && <p>Нужно от 2 до 4 игроков, чтобы начать: позовите друга по ссылке или добавьте бота.</p>}
         </div>
       )}
 
