@@ -16,6 +16,11 @@ interface Seat {
 export type HandleActionResult = { ok: true; events: GameEvent[] } | { ok: false; reason: string };
 export type SimpleResult = { ok: true } | { ok: false; reason: string };
 
+/** Колода (скрытая информация) не изменилась: ни одна карта не взята, порядок тот же. */
+function sameDeck(a: GameState, b: GameState): boolean {
+  return a.deck.length === b.deck.length && a.deck.every((c, i) => c.id === b.deck[i]!.id);
+}
+
 /** Комната партии: посадка игроков, старт, ходы. Без сети — тестируется напрямую. */
 export class Room {
   readonly code: string;
@@ -25,7 +30,10 @@ export class Room {
   /**
    * Снимок для отмены: состояние до последнего хода и кто его сделал. Любой
    * следующий ход перезаписывает снимок — поэтому отменить можно только свой
-   * последний ход и только пока после него никто не сходил.
+   * последний ход и только пока после него никто не сходил. Ход, после
+   * которого из скрытой колоды взяты карты (добор в конце очереди,
+   * перемешивание в начале эпохи ж/д), не отменяется: игрок уже видел, что
+   * придёт из колоды, и отмена дала бы ему это знание бесплатно.
    */
   private lastMove: { player: PlayerId; before: GameState } | null = null;
 
@@ -100,7 +108,7 @@ export class Room {
       const before = this.state;
       const { state, events } = apply(this.state, id, action);
       this.state = state;
-      this.lastMove = { player: id, before };
+      this.lastMove = sameDeck(before, state) ? { player: id, before } : null;
       return { ok: true, events };
     } catch (err) {
       // M6 (final-fix-brief.md): validate уже сочло действие легальным —

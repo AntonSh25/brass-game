@@ -211,19 +211,39 @@ test('отмена: после старта отменять нечего', () =
   expect(r.canUndo('p1')).toBe(false);
 });
 
+/** Раунд 1 (по одному действию на игрока) — оба пасуют; дальше у каждого по 2 действия. */
+function toRound2(r: Room): void {
+  for (let i = 0; i < 2; i++) {
+    const p = currentId(r);
+    r.handleAction(p, passFor(r, p));
+  }
+}
+
 test('отмена своего последнего хода возвращает состояние до него', () => {
   const r = startedRoom();
+  toRound2(r);
   const p = currentId(r);
   const before = r.viewFor(p);
-  expect(r.handleAction(p, passFor(r, p))).toMatchObject({ ok: true });
+  expect(r.handleAction(p, passFor(r, p))).toMatchObject({ ok: true }); // первое из двух действий — карты не добираются
   expect(r.canUndo(p)).toBe(true);
   expect(r.undo(p)).toMatchObject({ ok: true });
   expect(r.viewFor(p)).toEqual(before);
   expect(r.canUndo(p)).toBe(false);
 });
 
+test('ход, после которого игрок добрал карты из колоды, отменить нельзя (скрытая информация)', () => {
+  const r = startedRoom();
+  const p = currentId(r);
+  const deckBefore = r.viewFor(p)!.deckCount;
+  r.handleAction(p, passFor(r, p)); // единственное действие раунда 1 — конец очереди, добор из колоды
+  expect(r.viewFor(p)!.deckCount).toBeLessThan(deckBefore);
+  expect(r.canUndo(p)).toBe(false);
+  expect(r.undo(p)).toMatchObject({ ok: false });
+});
+
 test('отменить чужой ход нельзя', () => {
   const r = startedRoom();
+  toRound2(r);
   const p = currentId(r);
   r.handleAction(p, passFor(r, p));
   const other = p === 'p0' ? 'p1' : 'p0';
@@ -231,14 +251,13 @@ test('отменить чужой ход нельзя', () => {
   expect(r.undo(other)).toMatchObject({ ok: false });
 });
 
-test('после хода следующего игрока отменить свой ход уже нельзя', () => {
+test('после следующего хода (даже своего) отменить предыдущий уже нельзя', () => {
   const r = startedRoom();
+  toRound2(r);
   const p = currentId(r);
   r.handleAction(p, passFor(r, p));
+  expect(r.canUndo(p)).toBe(true);
   const q = currentId(r);
-  expect(q).not.toBe(p); // в первом раунде у каждого одно действие
-  r.handleAction(q, passFor(r, q));
-  expect(r.canUndo(p)).toBe(false);
+  r.handleAction(q, passFor(r, q)); // второе действие (то же игрока или следующего) — снимок перезаписан
   expect(r.undo(p)).toMatchObject({ ok: false });
-  expect(r.canUndo(q)).toBe(true);
 });

@@ -320,26 +320,50 @@ test('цвет: устаревший green → error, соединение жи�
 
 test('отмена хода: автор отменяет — всем «undone» и прежний view; чужая отмена — error', async () => {
   const { a, b, aJoined } = await createAndStartRoom();
-  const aView = (await a.nextOfType('view')).view;
-  const bView = (await b.nextOfType('view')).view;
-  const currentId = aView.turnOrder[aView.turnIndex]!;
-  const aMoves = currentId === aJoined.me;
-  const [mover, other, moverView] = aMoves ? [a, b, aView] : [b, a, bView];
-  const card = moverView.players.find((p) => p.id === currentId)!.hand![0]!.id;
+  let views = { a: (await a.nextOfType('view')).view, b: (await b.nextOfType('view')).view };
 
-  mover.send({ t: 'action', action: { type: 'pass', card } });
-  await mover.nextOfType('events');
-  const afterMove = await mover.nextOfType('view');
-  expect(afterMove.canUndo).toBe(true);
-  await other.nextOfType('view');
+  /** Текущий игрок пасует картой из своей руки; оба получают events + view. */
+  async function passCurrent(): Promise<{ moverId: string; mover: TestClient; other: TestClient; before: typeof views.a }> {
+    const currentId = views.a.turnOrder[views.a.turnIndex]!;
+    const aMoves = currentId === aJoined.me;
+    const [mover, other, before] = aMoves ? [a, b, views.a] : [b, a, views.b];
+    const card = before.players.find((p) => p.id === currentId)!.hand![0]!.id;
+    mover.send({ t: 'action', action: { type: 'pass', card } });
+    await a.nextOfType('events');
+    await b.nextOfType('events');
+    const av = await a.nextOfType('view');
+    const bv = await b.nextOfType('view');
+    views = { a: av.view, b: bv.view };
+    return { moverId: currentId, mover, other, before };
+  }
+
+  // Раунд 1: по одному действию, после каждого — добор из колоды (такой ход не отменяется).
+  await passCurrent();
+  await passCurrent();
+  // Раунд 2: первое из двух действий — без добора, его можно отменить.
+  const { moverId, mover, other, before } = await passCurrent();
 
   other.send({ t: 'undo' });
   await other.nextOfType('error');
 
   mover.send({ t: 'undo' });
-  expect((await a.nextOfType('undone')).by).toBe(currentId);
-  expect((await b.nextOfType('undone')).by).toBe(currentId);
+  expect((await a.nextOfType('undone')).by).toBe(moverId);
+  expect((await b.nextOfType('undone')).by).toBe(moverId);
   const restored = await mover.nextOfType('view');
-  expect(restored.view.log.length).toBe(moverView.log.length);
+  expect(restored.view.log.length).toBe(before.log.length);
   expect(restored.canUndo).toBe(false);
+});
+
+test('ход с добором карт из колоды отменить нельзя — сервер отвечает ошибкой', async () => {
+  const { a, b, aJoined } = await createAndStartRoom();
+  const aView = (await a.nextOfType('view')).view;
+  const bView = (await b.nextOfType('view')).view;
+  const currentId = aView.turnOrder[aView.turnIndex]!;
+  const [mover, moverView] = currentId === aJoined.me ? [a, aView] : [b, bView];
+  const card = moverView.players.find((p) => p.id === currentId)!.hand![0]!.id;
+  mover.send({ t: 'action', action: { type: 'pass', card } });
+  await mover.nextOfType('events');
+  expect((await mover.nextOfType('view')).canUndo).toBe(false);
+  mover.send({ t: 'undo' });
+  await mover.nextOfType('error');
 });
