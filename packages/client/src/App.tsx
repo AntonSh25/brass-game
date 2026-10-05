@@ -20,6 +20,7 @@ import { MovePopup, draftAnchor } from './table/MovePopup';
 import { isSlotId } from './table/hover';
 import { selectedCards } from './turn/moveBuilder';
 import { useMoveBuilder, type MoveBuilder } from './turn/useMoveBuilder';
+import { useGameSounds } from './sound/useGameSounds';
 import { useConnection } from './net/useConnection';
 import type { ClientMsg, SeatInfo } from '@brass/server/src/protocol';
 import type { PlayerView } from '@brass/engine';
@@ -45,6 +46,8 @@ interface GameHudProps {
   undoneBy?: string;
   undoneSeq: number;
   send: (msg: ClientMsg) => void;
+  soundOn: boolean;
+  onToggleSound: () => void;
 }
 
 /**
@@ -75,6 +78,8 @@ const GameHud = memo(function GameHud({
   undoneBy,
   undoneSeq,
   send,
+  soundOn,
+  onToggleSound,
 }: GameHudProps): JSX.Element {
   const { state, ctx, dispatch, availability, isMyTurn, submit } = builder;
   const [matOf, setMatOf] = useState<string | null>(null);
@@ -89,7 +94,7 @@ const GameHud = memo(function GameHud({
       {matOf && (
         <MatPanel view={view} seats={seats} playerId={matOf} onClose={() => setMatOf(null)} />
       )}
-      <Markets view={view} />
+      <Markets view={view} soundOn={soundOn} onToggleSound={onToggleSound} />
       <Log log={view.log} seats={seats} />
       <Hand
         view={view}
@@ -138,6 +143,7 @@ interface GameProps {
 function Game({ conn, view }: GameProps): JSX.Element {
   const connected = conn.status === 'open';
   const builder = useMoveBuilder(view, conn.send, connected);
+  const sound = useGameSounds(view);
   const { state, dispatch, targets, submit } = builder;
 
   const onPick = useCallback(
@@ -185,6 +191,8 @@ function Game({ conn, view }: GameProps): JSX.Element {
           undoneBy={conn.undoneBy}
           undoneSeq={conn.undoneSeq}
           send={conn.send}
+          soundOn={sound.on}
+          onToggleSound={sound.toggle}
         />
       }
     />

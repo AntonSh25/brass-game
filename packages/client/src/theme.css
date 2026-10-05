@@ -990,3 +990,75 @@ button.hand-card {
 .toast.notice {
   background: linear-gradient(180deg, #3a2f27, var(--iron));
 }
+
+/* ---------- Боты ---------- */
+
+.badge.bot {
+  background: rgba(196, 154, 82, 0.25);
+  border-color: var(--brass-dim);
+}
+
+.seats .seat-remove {
+  margin-left: auto;
+  background: transparent;
+  color: var(--gaslight-dim);
+  border: 1px solid var(--brass-dim);
+  box-shadow: none;
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+}
+
+.lobby .add-bot {
+  background: transparent;
+  color: var(--gaslight);
+  border: 1px dashed var(--brass-dim);
+  box-shadow: none;
+}
+
+.sound-toggle {
+  align-self: flex-start;
+  margin: 0.15rem 0;
+  background: transparent;
+  color: var(--gaslight-dim);
+  border: 1px solid var(--brass-dim);
+  box-shadow: none;
+  font-size: 0.75rem;
+  padding: 0.1rem 0.55rem;
+}
+
+/* ---------- Узкие и невысокие окна: рука не наезжает на журнал и панели ---------- */
+
+@media (max-width: 1300px) {
+  .hud-log {
+    width: 250px;
+  }
+
+  .hud-actions {
+    width: 260px;
+  }
+
+  .hand-card,
+  button.hand-card {
+    width: 90px;
+    height: 126px;
+    margin-left: -30px;
+  }
+}
+
+@media (max-height: 780px) {
+  .hud-log {
+    max-height: 150px;
+  }
+
+  .hud-actions {
+    max-height: 62vh;
+  }
+
+  .hud-hand {
+    bottom: -40px;
+  }
+
+  .hud-mat {
+    max-height: calc(100vh - 2rem);
+  }
+}

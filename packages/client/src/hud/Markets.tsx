@@ -4,10 +4,13 @@ import { eraLabel, marketBuyPrice } from './format';
 
 export interface MarketsProps {
   view: PlayerView;
+  /** Звук включён и переключатель (необязательно — в калибраторе/тестах панели без звука). */
+  soundOn?: boolean;
+  onToggleSound?: () => void;
 }
 
 /** HUD-панель «Рынки»: кубы угля/железа и текущая цена покупки, эпоха/раунд, колода. */
-export function Markets({ view }: MarketsProps): JSX.Element {
+export function Markets({ view, soundOn, onToggleSound }: MarketsProps): JSX.Element {
   return (
     <div className="hud-panel hud-markets">
       <h3>Рынки</h3>
@@ -24,6 +27,16 @@ export function Markets({ view }: MarketsProps): JSX.Element {
       <div className="market-meta">
         <span>{eraLabel(view.era)}</span>
         <span>Раунд {view.round}</span>
+        {onToggleSound && (
+          <button
+            type="button"
+            className="sound-toggle"
+            onClick={onToggleSound}
+            aria-pressed={soundOn}
+          >
+            Звук: {soundOn ? 'вкл' : 'выкл'}
+          </button>
+        )}
         <span className="deck">
           <img src={CARD_BACK} alt="" /> Колода: {view.deckCount}
         </span>

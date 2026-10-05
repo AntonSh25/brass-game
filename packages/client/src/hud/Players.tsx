@@ -46,6 +46,7 @@ export function Players({ view, seats, onOpenMat }: PlayersProps): JSX.Element {
               />
               <span className="player-name">{seat?.name ?? p.id}</span>
               {isTurn && <span className="badge turn">ход</span>}
+              {seat?.bot && <span className="badge bot">бот</span>}
               {seat && !seat.connected && <span className="badge">офлайн</span>}
               <span className="player-stats">
                 <span>
