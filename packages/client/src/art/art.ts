@@ -40,3 +40,8 @@ export function merchantArt(accepts: readonly SellableIndustry[]): string {
 
 /** Бочка пива у торговца (бонус за продажу с его пивом). */
 export const MERCHANT_BEER = `${BASE}/merchants/beer.webp`;
+
+/** Жетон-портрет игрока (шкала порядка хода) — по цвету игрока. */
+export function portraitArt(color: PlayerColor): string {
+  return `${BASE}/portraits/${color}.webp`;
+}

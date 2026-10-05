@@ -26,7 +26,7 @@ const TILE_FLIP_MS = 400;
 const LINK_GROW_MS = 300;
 
 /** Текстура арта в sRGB (иначе цвета жетонов выглядят выцветшими). */
-function useArt(url: string): Texture {
+export function useArt(url: string): Texture {
   const texture = useTexture(url);
   useLayoutEffect(() => {
     texture.colorSpace = SRGBColorSpace;

@@ -1,3 +1,4 @@
+import { BOARD_SIZE } from '../layout/boardSize';
 import { useTexture } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Suspense, memo, useEffect, useRef } from 'react';
@@ -8,15 +9,12 @@ import type { PlayerColor, SeatInfo } from '@brass/server/src/protocol';
 import { linkPos, slotPos } from '../layout/layout';
 import { PLAYER_COLOR_HEX } from '../theme/colors';
 import { LinkPiece, MarketCubes, MerchantPiece, TilePiece } from './pieces';
+import { TrackMarkers } from './TrackMarkers';
+import { CardPiles, TileTrays, TurnOrder } from './TableComponents';
 import { appearedLater } from '../anim/ease';
 import type { BoardTargets } from '../turn/moveBuilder';
 
-/**
- * Сторона квадратного поля в мировых единицах (плоскость XZ, центр (0,0,0)).
- * Task 4 (`layout.ts`) использует эту константу для перевода координат
- * тайлов доски в мировые координаты сцены.
- */
-export const BOARD_SIZE = 10;
+export { BOARD_SIZE };
 
 const FRAME_SIZE = BOARD_SIZE * 1.04;
 const FRAME_COLOR = '#b08d57';
@@ -240,6 +238,10 @@ export const Board = memo(function Board({
             </Suspense>
           ))}
 
+          <TrackMarkers view={view} seats={seats} />
+          <TurnOrder view={view} seats={seats} />
+          <CardPiles view={view} />
+          <TileTrays view={view} seats={seats} />
           <MarketCubes kind="coal" count={view.coalMarket} />
           <MarketCubes kind="iron" count={view.ironMarket} />
 

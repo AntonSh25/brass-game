@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { MERCHANT_TILES, createGame, TILES } from '@brass/engine';
 import type { Card, Industry } from '@brass/engine';
 import { expect, test } from 'vitest';
-import { CARD_BACK, MERCHANT_BEER, cardArt, linkArt, merchantArt, tileArt } from '../src/art/art';
+import { CARD_BACK, MERCHANT_BEER, cardArt, linkArt, merchantArt, portraitArt, tileArt } from '../src/art/art';
 import { PLAYER_COLORS } from '../src/theme/colors';
 
 const PUBLIC = resolve(__dirname, '../public');
@@ -58,4 +58,8 @@ test('merchantArt различает виды плиток', () => {
   expect(merchantArt(['pottery'])).toMatch(/pottery/);
   expect(merchantArt([])).toMatch(/empty/);
   expect(merchantArt(['cotton', 'manufacturer', 'pottery'])).toMatch(/all/);
+});
+
+test('портрет порядка хода для каждого цвета игрока', () => {
+  for (const color of PLAYER_COLORS) expect(exists(portraitArt(color))).toBe(true);
 });
