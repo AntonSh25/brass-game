@@ -12,7 +12,13 @@ const CODE_LENGTH = 5;
 export class RoomRegistry {
   private rooms = new Map<string, Room>();
 
+  /** `maxRooms` — защита от засорения сервера (комнаты не вытесняются, а при игре через интернет их может создать кто угодно с ключом). */
+  constructor(private readonly maxRooms = 300) {}
+
   create(): Room {
+    if (this.rooms.size >= this.maxRooms) {
+      throw new Error('На сервере слишком много комнат — попросите хозяина игры удалить старые');
+    }
     let code: string;
     do {
       code = Array.from({ length: CODE_LENGTH }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');

@@ -1,4 +1,6 @@
+import { createServer } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { createHttpHandler, hasAccess } from './http';
 import { heartbeatTick } from './heartbeat';
 import { RoomRegistry } from './rooms';
 import { RoomStore } from './store';
@@ -15,7 +17,14 @@ export interface StartServerOptions {
   dataDir?: string;
   /** Пауза перед ходом бота, мс (по умолчанию 1200; тесты — 0). */
   botDelayMs?: number;
+  /** «Боевой» режим: каталог собранного клиента — сервер раздаёт его сам (см. http.ts). */
+  staticDir?: string;
+  /** Ключ доступа для игры через интернет: без него не открываются ни страница, ни /ws. */
+  accessKey?: string;
 }
+
+/** Максимальный размер одного сообщения WebSocket — ходы и presence укладываются в пару килобайт. */
+const MAX_PAYLOAD = 64 * 1024;
 
 const BOT_DELAY_MS = 1200;
 
@@ -159,7 +168,18 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
   const botDelayMs = options.botDelayMs ?? BOT_DELAY_MS;
   const registry = new RoomRegistry();
   const store = options.dataDir ? new RoomStore(options.dataDir) : null;
-  const wss = new WebSocketServer({ port, path: '/ws' });
+  const httpServer = createServer(createHttpHandler({ staticDir: options.staticDir, accessKey: options.accessKey }));
+  const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD });
+  httpServer.on('upgrade', (req, socket, head) => {
+    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+    if (path !== '/ws' || !hasAccess(req, options.accessKey)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  });
+  httpServer.listen(port);
   const conns = new Map<WebSocket, ConnState>();
   const seatSockets: SeatSockets = new Map();
   const botTimers = new Map<Room, ReturnType<typeof setTimeout>>();
@@ -431,7 +451,7 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
     });
   });
 
-  const addr = wss.address();
+  const addr = httpServer.address();
   const actualPort = typeof addr === 'object' && addr !== null ? addr.port : port;
 
   return {
@@ -441,8 +461,9 @@ export function startServer(port: number, options: StartServerOptions = {}): { c
       for (const t of botTimers.values()) clearTimeout(t);
       botTimers.clear();
       return new Promise((resolve, reject) => {
-        wss.close((err) => (err ? reject(err) : resolve()));
         for (const ws of conns.keys()) ws.terminate();
+        wss.close();
+        httpServer.close((err) => (err ? reject(err) : resolve()));
       });
     },
   };
