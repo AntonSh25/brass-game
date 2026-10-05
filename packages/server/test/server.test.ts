@@ -317,3 +317,29 @@ test('цвет: устаревший green → error, соединение жи�
   const lobby = await a.nextOfType('lobby');
   expect(lobby.seats[0]!.color).toBe('purple');
 });
+
+test('отмена хода: автор отменяет — всем «undone» и прежний view; чужая отмена — error', async () => {
+  const { a, b, aJoined } = await createAndStartRoom();
+  const aView = (await a.nextOfType('view')).view;
+  const bView = (await b.nextOfType('view')).view;
+  const currentId = aView.turnOrder[aView.turnIndex]!;
+  const aMoves = currentId === aJoined.me;
+  const [mover, other, moverView] = aMoves ? [a, b, aView] : [b, a, bView];
+  const card = moverView.players.find((p) => p.id === currentId)!.hand![0]!.id;
+
+  mover.send({ t: 'action', action: { type: 'pass', card } });
+  await mover.nextOfType('events');
+  const afterMove = await mover.nextOfType('view');
+  expect(afterMove.canUndo).toBe(true);
+  await other.nextOfType('view');
+
+  other.send({ t: 'undo' });
+  await other.nextOfType('error');
+
+  mover.send({ t: 'undo' });
+  expect((await a.nextOfType('undone')).by).toBe(currentId);
+  expect((await b.nextOfType('undone')).by).toBe(currentId);
+  const restored = await mover.nextOfType('view');
+  expect(restored.view.log.length).toBe(moverView.log.length);
+  expect(restored.canUndo).toBe(false);
+});

@@ -24,7 +24,7 @@ const moves = Math.max(0, arg('moves', 10));
 const port = arg('port', 2567);
 const url = `ws://localhost:${port}/ws`;
 const NAMES = ['Вы', 'Мэтью Болтон', 'Джеймс Уатт', 'Элиза Тинсли'];
-const BOT_DELAY_MS = 900;
+const BOT_DELAY_MS = arg('delay', 900); // --delay мс — пауза ботов перед ходом
 
 // --join КОД — посадить ботов в уже созданную вами комнату (стартует хост — вы).
 const joinRoom = strArg('join');

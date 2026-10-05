@@ -977,3 +977,16 @@ button.hand-card {
 .mat-levels {
   color: var(--gaslight-dim);
 }
+
+.hud-actions button.undo {
+  background: transparent;
+  color: var(--gaslight);
+  border: 1px dashed var(--brass-dim);
+  box-shadow: none;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.6rem;
+}
+
+.toast.notice {
+  background: linear-gradient(180deg, #3a2f27, var(--iron));
+}

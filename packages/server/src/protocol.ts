@@ -17,12 +17,14 @@ export type ClientMsg =
   | { t: 'color'; color: PlayerColor }
   | { t: 'start' } // только хост, 2–4 игрока
   | { t: 'action'; action: Action }
+  | { t: 'undo' } // отменить свой последний ход, пока после него никто не сходил
   | { t: 'presence'; pointer: [number, number, number] | null; hover: string | null };
 
 export type ServerMsg =
   | { t: 'joined'; room: string; token: string; me: string } // токен сохранить в localStorage
   | { t: 'lobby'; room: string; seats: SeatInfo[]; started: boolean }
-  | { t: 'view'; view: PlayerView; seats: SeatInfo[] }
+  | { t: 'view'; view: PlayerView; seats: SeatInfo[]; canUndo?: boolean } // canUndo — может ли получатель отменить свой последний ход
+  | { t: 'undone'; by: string } // игрок `by` отменил свой последний ход
   | { t: 'events'; events: GameEvent[] }
   | { t: 'presence'; from: string; pointer: [number, number, number] | null; hover: string | null }
   | { t: 'error'; reason: string };

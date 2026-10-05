@@ -1,4 +1,6 @@
 import { expect, test } from 'vitest';
+import { legalActions } from '@brass/engine';
+import type { GameState } from '@brass/engine';
 import { Room } from '../src/room';
 
 function room(): Room {
@@ -183,4 +185,60 @@ test('за несколько ходов ни одно сообщение для
       expect(raw.includes(`"${id}"`)).toBe(false);
     }
   }
+});
+
+function startedRoom() {
+  const r = room();
+  const a = r.addPlayer('Алиса');
+  r.addPlayer('Боб');
+  r.start(a.id);
+  return r;
+}
+
+function currentId(r: Room): string {
+  const v = r.viewFor('p0')!;
+  return v.turnOrder[v.turnIndex]!;
+}
+
+function passFor(r: Room, id: string) {
+  const v = r.viewFor(id)!;
+  return legalActions(v as unknown as GameState, id).find((a) => a.type === 'pass')!;
+}
+
+test('отмена: после старта отменять нечего', () => {
+  const r = startedRoom();
+  expect(r.canUndo('p0')).toBe(false);
+  expect(r.canUndo('p1')).toBe(false);
+});
+
+test('отмена своего последнего хода возвращает состояние до него', () => {
+  const r = startedRoom();
+  const p = currentId(r);
+  const before = r.viewFor(p);
+  expect(r.handleAction(p, passFor(r, p))).toMatchObject({ ok: true });
+  expect(r.canUndo(p)).toBe(true);
+  expect(r.undo(p)).toMatchObject({ ok: true });
+  expect(r.viewFor(p)).toEqual(before);
+  expect(r.canUndo(p)).toBe(false);
+});
+
+test('отменить чужой ход нельзя', () => {
+  const r = startedRoom();
+  const p = currentId(r);
+  r.handleAction(p, passFor(r, p));
+  const other = p === 'p0' ? 'p1' : 'p0';
+  expect(r.canUndo(other)).toBe(false);
+  expect(r.undo(other)).toMatchObject({ ok: false });
+});
+
+test('после хода следующего игрока отменить свой ход уже нельзя', () => {
+  const r = startedRoom();
+  const p = currentId(r);
+  r.handleAction(p, passFor(r, p));
+  const q = currentId(r);
+  expect(q).not.toBe(p); // в первом раунде у каждого одно действие
+  r.handleAction(q, passFor(r, q));
+  expect(r.canUndo(p)).toBe(false);
+  expect(r.undo(p)).toMatchObject({ ok: false });
+  expect(r.canUndo(q)).toBe(true);
 });

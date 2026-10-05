@@ -21,7 +21,7 @@ import { isSlotId } from './table/hover';
 import { selectedCards } from './turn/moveBuilder';
 import { useMoveBuilder, type MoveBuilder } from './turn/useMoveBuilder';
 import { useConnection } from './net/useConnection';
-import type { SeatInfo } from '@brass/server/src/protocol';
+import type { ClientMsg, SeatInfo } from '@brass/server/src/protocol';
 import type { PlayerView } from '@brass/engine';
 
 function useHash(): string {
@@ -41,6 +41,10 @@ interface GameHudProps {
   errorSeq: number;
   connected: boolean;
   builder: MoveBuilder;
+  canUndo: boolean;
+  undoneBy?: string;
+  undoneSeq: number;
+  send: (msg: ClientMsg) => void;
 }
 
 /**
@@ -67,6 +71,10 @@ const GameHud = memo(function GameHud({
   errorSeq,
   connected,
   builder,
+  canUndo,
+  undoneBy,
+  undoneSeq,
+  send,
 }: GameHudProps): JSX.Element {
   const { state, ctx, dispatch, availability, isMyTurn, submit } = builder;
   const [matOf, setMatOf] = useState<string | null>(null);
@@ -102,7 +110,19 @@ const GameHud = memo(function GameHud({
       )}
       <EraToast view={view} seats={seats} />
       {view.phase === 'finished' && <GameOver view={view} seats={seats} />}
-      <ActionPanel view={view} seats={seats} error={error} errorSeq={errorSeq}>
+      <ActionPanel
+        view={view}
+        seats={seats}
+        error={error}
+        errorSeq={errorSeq}
+        canUndo={canUndo && connected}
+        onUndo={() => {
+          dispatch({ t: 'reset' });
+          send({ t: 'undo' });
+        }}
+        undoneBy={undoneBy}
+        undoneSeq={undoneSeq}
+      >
         {isMyTurn && <ActionBar state={state} availability={availability} dispatch={dispatch} />}
       </ActionPanel>
     </>
@@ -161,6 +181,10 @@ function Game({ conn, view }: GameProps): JSX.Element {
           errorSeq={conn.errorSeq}
           connected={connected}
           builder={builder}
+          canUndo={conn.canUndo}
+          undoneBy={conn.undoneBy}
+          undoneSeq={conn.undoneSeq}
+          send={conn.send}
         />
       }
     />
