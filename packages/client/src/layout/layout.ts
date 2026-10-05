@@ -1,5 +1,5 @@
 import type { LinkId, MerchantId, SlotId } from '@brass/engine';
-import { BOARD_SIZE } from '../table/Board';
+import { BOARD_SIZE } from './boardSize';
 import boardLayout from './board-layout.json';
 
 /**

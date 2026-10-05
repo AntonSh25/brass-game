@@ -85,6 +85,19 @@ def slice_merchants() -> list[pathlib.Path]:
     return written
 
 
+def slice_portraits() -> list[pathlib.Path]:
+    """Портреты игроков (жетоны порядка хода) — по одному на цвет, со страницы планшетов."""
+    m = MANIFEST['portraits']
+    img = Image.open(SRC / 'mats' / m['page'])
+    written = []
+    for k, color in enumerate(m['order']):
+        x = m['x0'] + k * m['step'] + m['inset']
+        y = m['y0'] + m['inset']
+        size = m['size'] - 2 * m['inset']
+        written.append(save(img.crop((x, y, x + size, y + size)), OUT / 'portraits' / f'{color}.webp', TILE_SIZE))
+    return written
+
+
 def contact_sheet(paths: list[pathlib.Path]) -> None:
     thumbs = [Image.open(p).convert('RGB') for p in paths]
     cell = 96
@@ -101,5 +114,6 @@ if __name__ == '__main__':
     tokens = slice_tokens()
     cards = slice_cards()
     merchants = slice_merchants()
-    print(f'жетоны и связи: {len(tokens)}, карты: {len(cards)}, торговцы: {len(merchants)} файлов → {OUT.relative_to(ROOT)}')
-    contact_sheet(merchants + tokens + cards)
+    portraits = slice_portraits()
+    print(f'жетоны и связи: {len(tokens)}, карты: {len(cards)}, торговцы: {len(merchants)}, портреты: {len(portraits)} файлов → {OUT.relative_to(ROOT)}')
+    contact_sheet(portraits + merchants + tokens + cards)
